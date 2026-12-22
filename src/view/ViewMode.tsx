@@ -148,6 +148,13 @@ export function ViewMode() {
   };
   const close = () => { setSelected(null); lastFocus.current?.focus?.(); };
   useEffect(() => { if (selected) closeBtn.current?.focus(); }, [selected]);
+  // While the details panel is open, the calendar behind it stays still; scrolling moves the panel.
+  useEffect(() => {
+    if (!selected) return;
+    const html = document.documentElement, prev = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => { html.style.overflow = prev; };
+  }, [selected]);
   useEffect(() => setTip(null), [view, cursor, selected]);
 
   /* keyboard */

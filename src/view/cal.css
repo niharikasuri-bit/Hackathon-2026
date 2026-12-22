@@ -266,7 +266,7 @@
 }
 @keyframes hcal-slide { from { transform: translateX(32px); opacity: 0; } }
 .hcal-details-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 0 24px; }
-.hcal-details-body { flex: 1; overflow: auto; padding: 12px 24px 28px; }
+.hcal-details-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px 24px 28px; }
 .hcal-details-kicker { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--c); }
 .hcal-details-body h3 { margin: 24px 0 8px !important; font: 700 16px 'Roboto', sans-serif; }
 .hcal-areas { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -524,7 +524,7 @@
 /* the turning globe */
 .hcal-globe { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1; }
 .hcal-globe::before { content: ''; position: absolute; inset: 6%; border-radius: 50%; box-shadow: 0 30px 60px rgba(11, 61, 94, .16), 0 0 0 10px rgba(11, 107, 143, .04), 0 0 0 22px rgba(11, 107, 143, .03); pointer-events: none; }
-.hcal-globe-cv { position: relative; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.hcal-globe-cv { position: relative; display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; } /* up/down swipes scroll the page; sideways swipes turn the globe */
 .hcal-globe-cv:active { cursor: grabbing; }
 .hcal-globe-load { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
 .hcal-globe-play {
