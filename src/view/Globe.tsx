@@ -2,7 +2,7 @@
  * Light, slowly turning globe. Each country with campaigns is filled with one
  * colour: the disease of the campaign running there today, or else of its next
  * one. Countries with a campaign running today pulse. Drag to turn it; hover or pick a country to
- * bring it to the front. A button pauses the motion, and it starts paused for
+ * bring it to the front. Two-finger swipes on a trackpad also turn it. A button pauses the motion, and it starts paused for
  * people who ask for less motion. The canvas is hidden from screen readers:
  * the country search and the running-today list are the real controls.
  */
@@ -31,7 +31,7 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
   const [world, setWorld] = useState<Feature[] | null>(null);
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [playing, setPlaying] = useState(!reduce);
-  const state = useRef({ rot: [...HOME] as [number, number], target: null as [number, number] | null, drag: null as null | { x: number; y: number; rot: [number, number]; moved: boolean; lx: number; ly: number; lt: number }, aim: null as [number, number] | null, vel: [0, 0] as [number, number] });
+  const state = useRef({ rot: [...HOME] as [number, number], target: null as [number, number] | null, drag: null as null | { x: number; y: number; rot: [number, number]; moved: boolean; lx: number; ly: number; lt: number }, aim: null as [number, number] | null, vel: [0, 0] as [number, number], hold: 0 });
   const props = useRef({ info, picked, hover, playing, countries, onHover });
   props.current = { info, picked, hover, playing, countries, onHover };
   const onPickRef = useRef(onPick);
@@ -82,7 +82,7 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
         st.rot = [st.rot[0] + st.vel[0] * dt, Math.max(-60, Math.min(60, st.rot[1] + st.vel[1] * dt))];
         const f = Math.pow(.15, dt);
         st.vel = [st.vel[0] * f, st.vel[1] * f];
-      } else if (pr.playing && !st.drag) {
+      } else if (pr.playing && !st.drag && now > st.hold) {
         st.vel = [0, 0];
         st.rot = [st.rot[0] + SPEED * dt, st.rot[1] + (HOME[1] - st.rot[1]) * Math.min(1, dt * .5)];
       }
@@ -187,12 +187,26 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
       if (ll && !Number.isNaN(ll[0])) state.current.aim = [-ll[0], -Math.max(-40, Math.min(40, ll[1]))];
     };
     const leave = () => props.current.onHover(null);
+    // Two-finger swipes on a trackpad turn the globe: sideways spins it, up and down tilts it.
+    // A mouse wheel (big fixed steps, no sideways part) still scrolls the page, and pinch-zoom is left alone.
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
+      const mouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 100 && Number.isInteger(e.deltaY));
+      if (mouseWheel) return;
+      e.preventDefault();
+      const s = state.current;
+      s.target = null; s.aim = null; s.vel = [0, 0];
+      s.rot = [s.rot[0] - e.deltaX * .3, Math.max(-60, Math.min(60, s.rot[1] + e.deltaY * .3))];
+      s.hold = performance.now() + 2500; // pause the slow turn for a moment after a swipe
+    };
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up);
     cv.addEventListener('pointerleave', leave);
+    cv.addEventListener('wheel', wheel, { passive: false });
     return () => {
       cancelAnimationFrame(raf); ro.disconnect();
       cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up);
       cv.removeEventListener('pointerleave', leave);
+      cv.removeEventListener('wheel', wheel);
     };
   }, [world, reduce]);
 
