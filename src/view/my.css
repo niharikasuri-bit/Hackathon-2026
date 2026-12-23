@@ -604,3 +604,13 @@
 .rs-box .rs-opt, .rs-opt { background: #fafafa; border: 1px solid #d6d5d4; }
 .rs-box .rs-opt.is-on, .rs-opt.is-on { background: #fbeee8; border-color: #c84c0e; }
 .rs-dlg .rs-alert { margin: 0 0 16px; }
+/* Follow-up when delivering together: Yes / No side by side */
+.rs-follow { margin: 16px 0 0; padding: 0; border: 0; }
+.rs-follow legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-weight: 500; color: #363636; }
+.rs-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cs .cl-filter { margin-bottom: 16px; }
+.cs .pk-head .ac-crumbs { margin-bottom: 12px; }
+/* Change Log: the same 24px between breadcrumbs, heading block and table */
+.cs .pk-head.cl-band { padding-bottom: 0; margin-bottom: 24px; }
+.cs .cl-band .ac-crumbs { margin-bottom: 24px; }
+.cs .pk-head.cl-band { margin-bottom: 23px; }

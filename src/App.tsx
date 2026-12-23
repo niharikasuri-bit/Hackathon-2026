@@ -43,7 +43,10 @@ export default function App() {
     // Signed in, Back from the console must not land on the public globe or the sign-in screens.
     // Links to the public calendar mark the way out first (see AppShell), so only Back is caught.
     const SHELL = ['home', 'my', 'add', 'profile', 'changes'];
-    const on = () => {
+    const on = (e: HashChangeEvent) => {
+      // Remember the page we came from, so a page's own Back can return to it.
+      const from = new URL(e.oldURL).hash;
+      if (from && from !== window.location.hash) sessionStorage.setItem('hcc-prev', from);
       syncMine();
       const next = route();
       const out = SHELL.includes(last.current) && !SHELL.includes(next);

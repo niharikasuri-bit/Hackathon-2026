@@ -4,6 +4,7 @@
  *  - #/view/country/NGA     one country: the calendar (month, week, year, day, timeline) for that country
  * Home layout follows the ESPEN Implementation Unit Planner: text panel on the left, the map fills the right.
  */
+import { loadMy } from '../setup/myStore';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Dropdown } from '@egovernments/digit-ui-components';
@@ -34,6 +35,12 @@ export function Planner() {
   }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t); }, [toast]);
   const goCountry = (code: string | null) => { window.location.hash = code ? `#/view/country/${code}` : '#/view'; };
+  // Back from a country: signed in, back to the page before; otherwise back to the globe.
+  const goBack = () => {
+    if (!loadMy().profile.org.trim()) { window.location.hash = '#/view'; return; }
+    const prev = sessionStorage.getItem('hcc-prev');
+    window.location.hash = prev && !prev.startsWith('#/view/country') && !prev.startsWith('#/login') ? prev : '#/home';
+  };
   const goAll = () => { window.location.hash = '#/view/all'; };
   const all = country === 'ALL';
 
@@ -67,7 +74,7 @@ export function Planner() {
           <ViewMode allCountries onCountry={goCountry}
             heading={
               <>
-              <Button label="Back" variation="link" icon="ArrowBack" size="small" className="pl-back-link" onClick={() => goCountry(null)} />
+              <Button label="Back" variation="link" icon="ArrowBack" size="small" className="pl-back-link" onClick={goBack} />
               <div className="pl-country-bar">
                 <h1 ref={h1} tabIndex={-1}>All countries</h1>
                 <ul className="pl-stats" aria-label="Summary"><li>{plural(CAMPAIGNS.length, 'campaign')}</li><li>{plural(withData.length, 'country', 'countries')}</li><li className="is-live"><i aria-hidden="true" />{plural(CAMPAIGNS.filter((c) => runsOn(c, today)).length, 'campaign')} running today</li></ul>
@@ -98,10 +105,10 @@ export function Planner() {
             <ViewMode country={ct.code}
               heading={
                 <>
-                <Button label="Back" variation="link" icon="ArrowBack" size="small" className="pl-back-link" onClick={() => goCountry(null)} />
+                <Button label="Back" variation="link" icon="ArrowBack" size="small" className="pl-back-link" onClick={goBack} />
                 <div className="pl-country-bar">
                   <h1 ref={h1} tabIndex={-1}>{ct.name}</h1>
-                  <ul className="pl-stats" aria-label="Summary"><li>{plural(mine.length, 'campaign')}</li><li>{plural(new Set(mine.map((c) => c.partner)).size, 'partner')}</li><li className="is-live"><i aria-hidden="true" />{plural(mine.filter((c) => runsOn(c, today)).length, 'campaign')} running today</li></ul>
+                  <ul className="pl-stats" aria-label="Summary"><li>{plural(mine.length, 'campaign')}</li><li className="is-live"><i aria-hidden="true" />{plural(mine.filter((c) => runsOn(c, today)).length, 'campaign')} running today</li></ul>
                 </div>
                 </>
               } />

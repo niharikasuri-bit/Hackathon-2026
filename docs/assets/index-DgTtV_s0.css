@@ -1896,7 +1896,7 @@ p { margin: 0; line-height: 1.5; }
 
 /* Focused inputs use primary 1 (orange), not the teal-blue: orange border plus a matching ring.
    Orange is 4.67:1 on white, above the 3:1 a focus indicator needs. */
-input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not(.geo-search input):not(.search input):not(.lp-chips input):not(.hcv-search input):focus,
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not(.geo-search input):not(.search input):not(.lp-chips input):not(.hcv-search input):not(.hw-find-dd input):focus,
 select:focus, textarea:focus {
   outline: none !important; border-color: var(--c-primary) !important; box-shadow: 0 0 0 1px var(--c-primary) !important;
 }
@@ -7246,6 +7246,16 @@ body, button, input, select, textarea, .digit-button-label { font-family: var(--
 .rs-box .rs-opt, .rs-opt { background: #fafafa; border: 1px solid #d6d5d4; }
 .rs-box .rs-opt.is-on, .rs-opt.is-on { background: #fbeee8; border-color: #c84c0e; }
 .rs-dlg .rs-alert { margin: 0 0 16px; }
+/* Follow-up when delivering together: Yes / No side by side */
+.rs-follow { margin: 16px 0 0; padding: 0; border: 0; }
+.rs-follow legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-weight: 500; color: #363636; }
+.rs-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cs .cl-filter { margin-bottom: 16px; }
+.cs .pk-head .ac-crumbs { margin-bottom: 12px; }
+/* Change Log: the same 24px between breadcrumbs, heading block and table */
+.cs .pk-head.cl-band { padding-bottom: 0; margin-bottom: 24px; }
+.cs .cl-band .ac-crumbs { margin-bottom: 24px; }
+.cs .pk-head.cl-band { margin-bottom: 23px; }
 /* Home, listing style (borrowed from the #/view2 explore page): white page, one rounded search,
    campaign cards with the country's outline, soft tinted numbers, rounded white cards. */
 
@@ -7500,6 +7510,34 @@ body, button, input, select, textarea, .digit-button-label { font-family: var(--
 .cs .digit-dropdown-options-card, .cs [class*='dropdown-options'] { scrollbar-width: thin; scrollbar-color: #c9cdd2 transparent; }
 .cs .digit-dropdown-options-card::-webkit-scrollbar, .cs [class*='dropdown-options']::-webkit-scrollbar { width: 6px; }
 .cs .digit-dropdown-options-card::-webkit-scrollbar-thumb, .cs [class*='dropdown-options']::-webkit-scrollbar-thumb { background: #c9cdd2; border-radius: 6px; }
+/* Country search, Google-style: centred heading, one wide search field below */
+.cs .hw-find { flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px 24px 36px; text-align: center; }
+.cs .hw-find-text > h2 { font-size: 24px; }
+.cs .hw-find-dd { position: relative; flex: none; width: 100%; max-width: 680px; }
+.cs .hw-find-dd .digit-dropdown-select { height: 52px; }
+.cs .hw-find-dd input { height: 50px; padding-left: 48px !important; font-size: 17px; }
+.cs .hw-find-ic { position: absolute; left: 16px; top: 15px; z-index: 2; color: #505a5f; pointer-events: none; display: inline-flex; }
+.cs .hw-find-dd .digit-dropdown-employee-select-wrap, .cs .hw-find-dd [class*='options-card'] { text-align: left; }
+.cs .hw-find-dd .digit-dropdown-options-card { top: 100%; margin-top: 4px; }
+.cs .hw-find { gap: 16px; }
+.hw-find-art { display: block; width: 260px; max-width: 100%; height: auto; }
+/* Same 52px field whether idle or focused; arrow centred; tighter box */
+.cs .hw-find-dd .digit-dropdown-employee-select-wrap { height: 52px; }
+.cs .hw-find-dd .digit-dropdown-select, .cs .hw-find-dd .digit-dropdown-select-active { height: 52px; display: flex; align-items: center; }
+.cs .hw-find-dd .digit-dropdown-select-active input, .cs .hw-find-dd .digit-dropdown-select input { top: 0; height: 50px; }
+.cs .hw-find-dd .digit-dropdown-select > svg, .cs .hw-find-dd .digit-dropdown-select-active > svg { margin: 0 14px 0 auto; align-self: center; }
+.cs .hw-find { padding: 20px 24px 24px; gap: 12px; }
+.hw-find-art { width: 200px; }
+.cs .hw-find-dd .digit-dropdown-select, .cs .hw-find-dd .digit-dropdown-select-active { display: block; position: relative; }
+.cs .hw-find-dd .wrapperSpan { position: absolute; right: 0; top: 0; bottom: 0; width: 48px; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; }
+.cs .hw-find-dd .wrapperSpan svg { margin: 0; }
+.cs .hw-find-dd input { padding-right: 52px !important; }
+.cs .hw-find-dd .wrapperSpan, .cs .hw-find-dd .digit-dropdown-select-active .wrapperSpan { border: 0 !important; width: 48px !important; height: auto !important; }
+.cs .hw-find-dd input, .cs .hw-find-dd input:focus { box-shadow: none !important; outline: none; }
+.hw-find-art { width: 260px; }
+html body .cs .pl.hw-find-dd .digit-dropdown-employee-select-wrap .digit-dropdown-select input.digit-dropdown-employee-select-wrap--elipses, html body .cs .pl.hw-find-dd .digit-dropdown-employee-select-wrap .digit-dropdown-select input.digit-dropdown-employee-select-wrap--elipses:focus { box-shadow: none !important; }
+/* Suggestion list: exactly the width of the field, right under it */
+.cs .hw-find-dd .digit-dropdown-employee-select-wrap .digit-dropdown-options-card { left: 0 !important; right: 0 !important; width: auto !important; margin: 4px 0 0 !important; top: 100% !important; }
 /* Signed-in DIGIT Campaign Calendar: the console shell (app.css .sh-*) plus Home */
 
 .cs { min-height: 100vh; font-family: 'Roboto', sans-serif; }

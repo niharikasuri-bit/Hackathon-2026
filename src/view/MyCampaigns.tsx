@@ -55,7 +55,8 @@ export function MyCampaigns() {
   const back = () => requestAnimationFrame(() => opener.current?.focus());
 
   const save = (c: MyCampaign, changes: string[]) => {
-    const next: MyCampaign = { ...c, log: [...changes.map((what) => ({ at: nowStamp(), what })), ...c.log] };
+    const at = nowStamp();
+    const next: MyCampaign = { ...c, log: [...changes.map((what) => ({ at, what })), ...c.log] };
     const d = { ...data, campaigns: data.campaigns.map((x) => (x.id === c.id ? next : x)) };
     setData(d);
     saveMy(d);
@@ -312,36 +313,28 @@ function logRows(d: MyData): LogRow[] {
 /** Change Log page: every change to your campaigns in one table. #/changes/<id> opens it for one campaign. */
 export function ChangeLogPage() {
   const data = useMemo(loadMy, []);
-  const all = useMemo(() => logRows(data), [data]);
+  const id = decodeURIComponent(window.location.hash.split('/')[2] || '');
+  const rows = useMemo(() => logRows(data).filter((r) => !id || r.id === id), [data, id]);
+  const name = data.campaigns.find((c) => c.id === id)?.name ?? rows[0]?.campaign ?? '';
+  const one = !!id;
   const h1 = useRef<HTMLHeadingElement>(null);
-  const names = useMemo(() => {
-    const m = new Map<string, string>();
-    all.forEach((r) => m.set(r.id, r.campaign));
-    data.campaigns.forEach((c) => m.set(c.id, c.name));
-    return [{ code: '', name: 'All campaigns' }, ...[...m].map(([code, name]) => ({ code, name }))];
-  }, [all, data]);
-  const [pick, setPick] = useState(() => decodeURIComponent(window.location.hash.split('/')[2] || ''));
   useEffect(() => { h1.current?.focus(); }, []);
-  const rows = pick ? all.filter((r) => r.id === pick) : all;
-  const chosen = names.find((n) => n.code === pick) || names[0];
   return (
     <div className="cs-my">
       <main className="my-main">
-        <Button variation="link" icon="ArrowBack" label="Back" className="cl-back" onClick={() => { window.location.hash = '#/my'; }} />
-        <header className="pk-head cs-band my-band">
+        <header className="pk-head cs-band my-band cl-band">
           <div>
+            <nav className="ac-crumbs" aria-label="Breadcrumb">
+              <ol>
+                <li><a href="#/home">Home</a></li>
+                <li><a href="#/my">My Campaigns</a></li>
+                <li><span aria-current="page">Change Log</span></li>
+              </ol>
+            </nav>
             <h1 ref={h1} tabIndex={-1}>Change Log</h1>
-            <p>Every change you made to your campaigns, newest first.</p>
+            <p>{one && name ? `Every change made to ${name}, newest first.` : 'Every change you made to your campaigns, newest first.'}</p>
           </div>
         </header>
-        <div className="my-h2-row cl-filter">
-          <label className="cl-label" htmlFor="cl-pick">Campaign</label>
-          <div className="cl-drop">
-            <Dropdown option={names} optionKey="name" selected={chosen} t={(x: string) => x} ariaLabel="Campaign"
-              select={(o: { code: string }) => { setPick(o.code); window.history.replaceState(null, '', o.code ? `#/changes/${encodeURIComponent(o.code)}` : '#/changes'); }} />
-          </div>
-          <span className="my-count">{rows.length} {rows.length === 1 ? 'change' : 'changes'}</span>
-        </div>
         {rows.length === 0 ? (
           <div className="my-empty"><p>No changes yet.</p></div>
         ) : (
@@ -350,8 +343,7 @@ export function ChangeLogPage() {
               <thead>
                 <tr>
                   <th scope="col">Date and time</th>
-                  <th scope="col">Campaign</th>
-                  <th scope="col">Country</th>
+                  {!one && <th scope="col">Campaign</th>}
                   <th scope="col">What changed</th>
                   <th scope="col">Reason</th>
                 </tr>
@@ -360,8 +352,7 @@ export function ChangeLogPage() {
                 {rows.map((r, i) => (
                   <tr key={i}>
                     <td><time dateTime={r.at}>{stamp(r.at)}</time></td>
-                    <th scope="row"><span className="my-t-name">{r.campaign}</span></th>
-                    <td>{countryOf(r.country).name}</td>
+                    {!one && <td>{r.campaign}</td>}
                     <td>{r.what}</td>
                     <td>{r.why || <span className="cl-none">Not given</span>}</td>
                   </tr>
@@ -392,8 +383,10 @@ function RowActions({ c, onAsk }: { c: MyCampaign; onAsk: (mode: 'edit' | 'delet
       <Button variation="link" size="small" icon="Delete" label="Delete" ariaLabel={`Delete ${c.name}`} className="dl-del"
         onClick={(e: RMouseEvent<HTMLElement>) => onAsk('delete', c, e.currentTarget)} />
       <span className="dl-right">
-        <Button variation="secondary" size="small" icon="History" label="Change Log" ariaLabel={`Change Log for ${c.name}`} className="dl-pill"
-          onClick={() => { window.location.hash = `#/changes/${encodeURIComponent(c.id)}`; }} />
+        {!link && (
+          <Button variation="secondary" size="small" icon="History" label="Change Log" ariaLabel={`Change Log for ${c.name}`} className="dl-pill"
+            onClick={() => { window.location.hash = `#/changes/${encodeURIComponent(c.id)}`; }} />
+        )}
         {link
           ? <Button variation="secondary" size="small" icon="OpenInNew" label={`Edit in ${pf.name}`} className="dl-pill"
               ariaLabel={`Edit ${c.name} in ${pf.name} (opens in a new tab)`}
@@ -483,6 +476,9 @@ function ReasonDialog({ mode, name, onCancel, onContinue }: { mode: 'edit' | 'de
   const ref = useRef<HTMLDialogElement>(null);
   const [pick, setPick] = useState('');
   const [err, setErr] = useState('');
+  const [found, setFound] = useState<'' | 'Yes' | 'No'>('');
+  const [foundErr, setFoundErr] = useState('');
+  const together = pick === REASONS[0];
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
@@ -494,7 +490,12 @@ function ReasonDialog({ mode, name, onCancel, onContinue }: { mode: 'edit' | 'de
       ref.current?.querySelector<HTMLInputElement>('input')?.focus();
       return;
     }
-    onContinue(pick === REASONS[2] ? '' : pick);
+    if (together && !found) {
+      setFoundErr('Choose Yes or No.');
+      ref.current?.querySelector<HTMLInputElement>(`input[name="${uid}-f"]`)?.focus();
+      return;
+    }
+    onContinue(pick === REASONS[2] ? '' : together ? `${pick}. Found the other campaign on DIGIT Campaign Calendar: ${found}` : pick);
   };
   const del = mode === 'delete';
   return (
@@ -516,12 +517,26 @@ function ReasonDialog({ mode, name, onCancel, onContinue }: { mode: 'edit' | 'de
         <legend className="ux-visually-hidden">{del ? 'Reason for deleting' : 'Reason for changing'}</legend>
         {REASONS.map((r) => (
           <label key={r} className={`rs-opt${pick === r ? ' is-on' : ''}`}>
-            <input type="radio" name={`${uid}-r`} value={r} checked={pick === r} onChange={() => { setPick(r); setErr(''); }} />
+            <input type="radio" name={`${uid}-r`} value={r} checked={pick === r} onChange={() => { setPick(r); setErr(''); setFound(''); setFoundErr(''); }} />
             <span>{r}</span>
           </label>
         ))}
       </fieldset>
       {err && <p className="rs-err" id={`${uid}-e`} role="alert">{err}</p>}
+      {together && (
+        <fieldset className="rs-follow" aria-invalid={!!foundErr || undefined} aria-describedby={foundErr ? `${uid}-fe` : undefined}>
+          <legend>Did you find the other campaign on DIGIT Campaign Calendar?</legend>
+          <div className="rs-yn">
+            {(['Yes', 'No'] as const).map((v) => (
+              <label key={v} className={`rs-opt${found === v ? ' is-on' : ''}`}>
+                <input type="radio" name={`${uid}-f`} value={v} checked={found === v} onChange={() => { setFound(v); setFoundErr(''); }} />
+                <span>{v}</span>
+              </label>
+            ))}
+          </div>
+          {foundErr && <p className="rs-err" id={`${uid}-fe`} role="alert">{foundErr}</p>}
+        </fieldset>
+      )}
       </div>
       <div className="rs-acts">
         <Button label="Cancel" variation="secondary" size="medium" onClick={onCancel} />
