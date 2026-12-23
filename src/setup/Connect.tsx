@@ -20,7 +20,7 @@ import {
  *    or add details manually. HCM campaigns show up on the calendar on their own.
  *  - Adding manually: the DIGIT stepper, Type → When → Where → Stage, with a "Your campaign" panel beside it.
  *    Stage is skipped when the start date has passed: the campaign shows as Ongoing.
- *  - Review comes after. Publish runs the overlap check; "Skip and Add" emails the other owners once.
+ *  - Review comes after. Publish runs the overlap check; "Skip and Add My Campaign" emails the other owners once.
  * A prototype: nothing is sent anywhere; the platform lists, file rows and areas are samples.
  */
 
@@ -1125,7 +1125,7 @@ function MatchAlert({ matches, onEdit, onPublish, onSent }: { matches: Match[]; 
           <Button key="cancel" variation="secondary" label="Cancel" onClick={() => setPane('view')} />,
           <Button key="send" variation="primary" label="Send Message" isDisabled={!(shareCamp && shareContact)} onClick={() => { setSentTo([...new Set([...sentTo, m.other.id])]); onSent(p.name); }} />,
         ] : [
-          <Button key="pub" variation="secondary" label="Skip and Add" onClick={onPublish} />,
+          <Button key="pub" variation="secondary" label="Skip and Add My Campaign" onClick={onPublish} />,
           sent ? null : <Button key="msg" variation="primary" icon="Email" label="Send a Message" onClick={() => setPane('message')} />,
         ].filter(Boolean)}>
         {pane === 'view' && (
@@ -1174,7 +1174,7 @@ function MatchAlert({ matches, onEdit, onPublish, onSent }: { matches: Match[]; 
     <PopUp className="ma-pop" type="alert" alertHeading={heading} alertMessage={message} onClose={onEdit} onOverlayClick={onEdit}
       showAlertAsSvg iconFill="#B91900"
       footerChildren={[
-        <Button key="pub" variation="secondary" label="Skip and Add" onClick={onPublish} />,
+        <Button key="pub" variation="secondary" label="Skip and Add My Campaign" onClick={onPublish} />,
         <Button key="view" variation="primary" label="View Their Campaign" onClick={() => setPane('view')} />,
       ]}>
       {/* The cross closes the popup and goes back to edit the campaign. */}
