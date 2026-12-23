@@ -7724,6 +7724,66 @@ fieldset.ac-ways > .ac-err { grid-column: 1 / -1; }
 .cs .my-table .dl-acts { justify-content: flex-start; margin-left: 0; }
 .cs .my-table .dl-right { margin-left: 0; }
 .my-table td:last-child, .my-table th:last-child { text-align: left; }
+.cs .my-table th.my-num, .cs .my-table td.my-num { text-align: right !important; }
+/* Their Campaign / Message popups: blue heading, description, colour-coded match box, consent */
+.ma-side .digit-popup-heading { color: #0b4b66 !important; font: 700 24px/1.14 Roboto, sans-serif; }
+.ma-side .digit-popup-description { margin-top: 8px; font: 400 16px/1.37 Roboto, sans-serif; color: #505a5f; }
+.ma-pop .ma-msg-box { border-left-width: 4px; }
+.ma-pop .ma-msg-box.is-strong { background: #fff5f4; border-color: #b91900; }
+.ma-pop .ma-msg-box.is-strong strong { color: #b91900; }
+.ma-pop .ma-msg-box.is-good { background: #fff8ea; border-color: #9e5f00; }
+.ma-pop .ma-msg-box.is-good strong { color: #8a5300; }
+.ma-pop .ma-consent { margin: 16px 0 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 12px; }
+.ma-pop .ma-consent legend { padding: 0; margin-bottom: 8px; font: 500 16px/1.37 Roboto, sans-serif; color: #363636; }
+.ma-pop .ma-ck { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.ma-pop .ma-ck input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: #c84c0e; }
+.ma-pop .ma-ck > span { display: flex; flex-direction: column; gap: 2px; }
+.ma-pop .ma-ck strong { font: 500 16px/1.37 Roboto, sans-serif; color: #363636; }
+.ma-pop .ma-ck strong + span { font-size: 14px; line-height: 1.37; color: #505a5f; }
+/* Popup heading → description: tighter */
+.ma-pop.ma-side.digit-popup-wrapper .digit-popup-children-wrap { padding-top: 8px !important; gap: 16px !important; }
+.ma-side .digit-popup-description { margin-top: 0; }
+/* What you share: two selectable cards */
+.ma-pop .ma-consent legend { margin-bottom: 12px; font-weight: 700; color: #0b4b66; }
+.ma-pop .ma-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ma-pop .ma-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #d6d5d4; border-radius: 8px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+.ma-pop .ma-card:hover { border-color: #c84c0e; }
+.ma-pop .ma-card.is-on { border-color: #c84c0e; background: #fbeee8; box-shadow: inset 0 0 0 1px #c84c0e; }
+.ma-pop .ma-card input { position: absolute; top: 16px; right: 16px; width: 20px; height: 20px; margin: 0; accent-color: #c84c0e; cursor: pointer; }
+.ma-pop .ma-card input:focus-visible { outline: 2px solid #0b4b66; outline-offset: 2px; }
+.ma-pop .ma-card-ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #fbeee8; color: #c84c0e; }
+.ma-pop .ma-card.is-on .ma-card-ic { background: #c84c0e; color: #fff; }
+.ma-pop .ma-card-t { display: flex; flex-direction: column; gap: 4px; padding-right: 8px; }
+.ma-pop .ma-card-t strong { font: 700 16px/1.37 Roboto, sans-serif; color: #363636; }
+.ma-pop .ma-card-t span { font-size: 14px; line-height: 1.37; color: #505a5f; }
+@media (max-width: 560px) { .ma-pop .ma-cards { grid-template-columns: 1fr; } }
+.my-pill.is-confirmed { color: #0b4b66; border-color: #0b4b66; }
+.my-t-src .cn-mark.is-logo { flex: none; max-width: 72px; } .my-t-src .cn-mark.is-logo img { height: 100%; width: auto; max-width: 72px; object-fit: contain; }
+/* Consent: plain tick boxes, like other products */
+.ma-pop .ma-consent { margin: 16px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid #d6d5d4; display: flex; flex-direction: column; gap: 12px; }
+.ma-pop .ma-ck { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; font: 400 16px/1.37 Roboto, sans-serif; color: #363636; }
+.ma-pop .ma-ck input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #c84c0e; cursor: pointer; }
+.ma-pop .ma-ck input:focus-visible { outline: 2px solid #0b4b66; outline-offset: 2px; }
+.ma-pop .ma-privacy { margin-left: 32px; font-size: 14px; line-height: 1.37; color: #505a5f; }
+.ma-pop .ma-privacy summary { width: fit-content; cursor: pointer; color: #a33e0b; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
+.ma-pop .ma-privacy summary:focus-visible { outline: 2px solid #0b4b66; outline-offset: 2px; }
+.ma-pop .ma-privacy ul { margin: 8px 0 0; padding-left: 20px; list-style: disc; }
+.ma-pop .ma-privacy li { list-style: disc; }
+/* Message popup: content scrolls, the buttons stay in view */
+.ma-pop.ma-side.digit-popup-wrapper { max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.ma-pop.ma-side .digit-popup-children-wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 16px !important; }
+.ma-pop.ma-side .digit-popup-footer { position: static; flex: none; background: #fff; border-top: 1px solid #d6d5d4; padding-top: 16px; z-index: 1; }
+/* More room around "Your request or idea" */
+.ma-pop .ma-msg-label { margin: 24px 0 8px; }
+.ma-pop .ma-note-in { min-height: 104px; padding: 12px; }
+.ma-pop .ma-consent { margin-top: 24px; padding-top: 20px; }
+/* Send Message before both boxes are ticked: readable grey */
+.ma-pop.ma-side .digit-button-primary.disabled, .ma-pop.ma-side .digit-button-primary[disabled] { opacity: 1 !important; background: #eeeeee !important; border: 1px solid #b1b4b6 !important; box-shadow: none !important; }
+.ma-pop.ma-side .digit-button-primary.disabled .digit-button-label, .ma-pop.ma-side .digit-button-primary[disabled] .digit-button-label { color: #505a5f !important; }
+/* Consent + buttons: one sticky block at the bottom of the popup, no line between them */
+.ma-pop.ma-side .ma-consent { position: sticky; bottom: -16px; z-index: 1; margin: 24px -24px -16px; padding: 16px 24px 12px; background: #fff; border-top: 1px solid #d6d5d4; }
+.ma-pop.ma-side .digit-popup-footer { border-top: 0 !important; box-shadow: none !important; padding-top: 4px; }
+.ma-pop.ma-side .digit-popup-children-wrap.with-shadow, .ma-pop.ma-side .digit-popup-footer.with-shadow { box-shadow: none !important; }
 /* Home, listing style (borrowed from the #/view2 explore page): white page, one rounded search,
    campaign cards with the country's outline, soft tinted numbers, rounded white cards. */
 

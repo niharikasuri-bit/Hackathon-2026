@@ -92,10 +92,12 @@ export function AppShell({ page, children }: { page: ShellPage; children: ReactN
           </main>
         </div>
       </div>
-      {/* Kalenda sits in the same place on every signed-in page */}
-      <div className="pl cs-assist">
-        <Assistant country={profile.country || loadMy().campaigns[0]?.country || null} />
-      </div>
+      {/* Kalenda on Home and My Campaigns, always in the same spot */}
+      {(page === 'home' || page === 'my') && (
+        <div className="pl cs-assist">
+          <Assistant country={profile.country || loadMy().campaigns[0]?.country || null} />
+        </div>
+      )}
     </div>
   );
 }
@@ -316,7 +318,7 @@ export function CalHome() {
           
           <li className="is-green">
             <a href="#hw-same" onClick={jump('hw-same')}>
-              <span className="hw-m-l">At the same time as yours</span>
+              <span className="hw-m-l">Campaigns at the same time as yours</span>
               <strong>{together.length}</strong>
               <span className={`hw-m-t${together.length ? ' is-green' : ''}`}><Icon name="AccountTree" size={16} />{together.length ? 'Chances to deliver together' : 'None right now'}</span>
             </a>

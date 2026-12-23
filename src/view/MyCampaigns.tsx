@@ -17,8 +17,9 @@ import './my.css';
 
 const routeNew = () => window.location.hash.match(/^#\/my\/new\/(.+)$/)?.[1] ?? '';
 
+// Campaigns from the HCM Console are confirmed before they start.
 const statusOf = (c: MyCampaign, today: number) =>
-  toDay(c.end) < today ? 'Completed' : toDay(c.start) <= today ? 'Ongoing' : 'Planned';
+  toDay(c.end) < today ? 'Completed' : toDay(c.start) <= today ? 'Ongoing' : c.platform === 'hcm' ? 'Confirmed' : 'Planned';
 
 const stamp = (iso: string) => {
   const d = new Date(iso);
@@ -48,6 +49,13 @@ export function MyCampaigns() {
     const t = setTimeout(() => setToast(''), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // The "on the calendar" message goes away by itself after one minute.
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => { setFresh(''); window.history.replaceState(null, '', '#/my'); }, 60000);
+    return () => clearTimeout(t);
+  }, [fresh]);
 
   const { campaigns } = data;
   const newOne = campaigns.find((c) => c.id === fresh);
@@ -165,7 +173,7 @@ export function MyCampaigns() {
                   <th scope="col">Dates</th>
                   <th scope="col">Status</th>
                   <th scope="col">Added through</th>
-                  <th scope="col">Followers</th>
+                  <th scope="col" className="my-num">Followers</th>
                   <th scope="col"><span className="ux-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -183,7 +191,7 @@ export function MyCampaigns() {
                       <td>{fmtRange(toDay(c.start), toDay(c.end))}</td>
                       <td><span className={`my-pill is-${st.toLowerCase()}`}>{st === 'Ongoing' && <i aria-hidden="true" />}{st}</span></td>
                       <td><span className="my-t-src"><PlatformMark k={c.platform} size={24} />{c.platform === 'manual' ? 'Added manually' : pf.name}</span></td>
-                      <td>{c.followers.length}</td>
+                      <td className="my-num">{c.followers.length}</td>
                       <td>
                         <RowActions c={c} onAsk={onAsk} />
                       </td>

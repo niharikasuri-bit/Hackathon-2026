@@ -69,9 +69,9 @@ export type MyCampaign = {
 };
 
 /** Campaign types for "Add campaign", and the calendar colour group each one belongs to. */
-export const CAMPAIGN_TYPES: { key: string; label: string; disease: DiseaseKey }[] = [
+export const CAMPAIGN_TYPES: { key: string; label: string; disease: DiseaseKey; /** Other diseases this type is also offered for */ also?: DiseaseKey[] }[] = [
   { key: 'mda', label: 'Mass drug administration', disease: 'ntd' },
-  { key: 'immunisation', label: 'Immunisation campaign', disease: 'measles' },
+  { key: 'immunisation', label: 'Immunisation campaign', disease: 'measles', also: ['polio'] },
   { key: 'smc', label: 'SMC (seasonal malaria chemoprevention)', disease: 'malaria' },
   { key: 'bednet', label: 'Bed net distribution', disease: 'malaria' },
   { key: 'irs', label: 'IRS (indoor residual spraying)', disease: 'malaria' },

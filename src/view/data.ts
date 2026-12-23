@@ -178,7 +178,8 @@ export const CAMPAIGNS: Campaign[] = ROWS.map((r, i) => ({
   intervention: r[3],
   partner: r[4],
   source: r[5],
-  stage: r[6],
+  // Campaigns set up in the HCM Console are confirmed.
+  stage: r[5] === 'HCM Console' ? 'Confirmed' : r[6],
   districts: r[7],
   rounds: r[8].map(([start, end]) => ({ start, end })),
   integrated: r[9],
@@ -228,7 +229,7 @@ export function syncMine() {
       intervention: '',
       partner: 'mine',
       source: MINE_SOURCE[m.platform] ?? 'Non-digital',
-      stage: m.stage === 'Planning' ? 'Planned' : 'Confirmed',
+      stage: m.stage === 'Planning' && MINE_SOURCE[m.platform] !== 'HCM Console' ? 'Planned' : 'Confirmed',
       ...(m.events?.length ? { reported: m.events.map((e) => ({ start: e.start, end: e.end, what: e.name })) } : {}),
       districts: m.places.split(',').map((x) => x.trim()).filter(Boolean),
       rounds: [{ start: m.start, end: m.end }],

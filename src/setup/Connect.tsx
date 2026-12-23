@@ -20,7 +20,7 @@ import {
  *    or add details manually. HCM campaigns show up on the calendar on their own.
  *  - Adding manually: the DIGIT stepper, Type → When → Where → Stage, with a "Your campaign" panel beside it.
  *    Stage is skipped when the start date has passed: the campaign shows as Ongoing.
- *  - Review comes after. Publish runs the overlap check; "Add My Campaign Anyway" emails the other owners once.
+ *  - Review comes after. Publish runs the overlap check; "Skip and Add" emails the other owners once.
  * A prototype: nothing is sent anywhere; the platform lists, file rows and areas are samples.
  */
 
@@ -255,6 +255,13 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
   // Where: the area picked, Level 1 down to Level 4
   const [picks, setPicks] = useState<string[][]>([]);
   const [matches, setMatches] = useState<Match[] | null>(null);
+  // After a message to the other team: a short note, then it goes; the campaign draft stays.
+  const [sentNote, setSentNote] = useState('');
+  useEffect(() => {
+    if (!sentNote) return;
+    const t = setTimeout(() => setSentNote(''), 5000);
+    return () => clearTimeout(t);
+  }, [sentNote]);
   const result = useRef<HTMLParagraphElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -440,7 +447,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
   const err = (k: string) => errors[k] || undefined;
   const diseaseOpts: Opt[] = DISEASES.map((x) => ({ code: x.key, name: x.label }));
   // Campaign types follow the disease chosen above them.
-  const typeOpts: Opt[] = CAMPAIGN_TYPES.filter((x) => !d.disease || x.disease === d.disease).map((x) => ({ code: x.key, name: x.label }));
+  const typeOpts: Opt[] = CAMPAIGN_TYPES.filter((x) => !d.disease || x.disease === d.disease || x.also?.includes(d.disease as DiseaseKey)).map((x) => ({ code: x.key, name: x.label }));
   /* Your campaign so far: shown from the second question on, and on Review. */
   // Every boundary ticked, at every level, added up.
   const areaCount = d.country ? picks.flat().length : 0;
@@ -661,7 +668,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
             <h2 id={`${uid}-coh`}>What is delivered for each disease?</h2>
             <p className="ac-box-lead">Choose the campaign type for each disease in this co-delivered campaign.</p>
             {allDz().map((k) => {
-              const opts: Opt[] = CAMPAIGN_TYPES.filter((x) => x.disease === k).map((x) => ({ code: x.key, name: x.label }));
+              const opts: Opt[] = CAMPAIGN_TYPES.filter((x) => x.disease === k || x.also?.includes(k)).map((x) => ({ code: x.key, name: x.label }));
               const key = k === d.disease ? 'type' : `type-${k}`;
               const cur = k === d.disease ? d.type : d.alsoType[k];
               return (
@@ -972,7 +979,9 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
         </footer>
       </main>
 
-      {matches && <MatchAlert matches={matches} onEdit={() => setMatches(null)} onPublish={() => publish(true)} />}
+      {matches && <MatchAlert matches={matches} onEdit={() => setMatches(null)} onPublish={() => publish(true)}
+        onSent={(to) => { setMatches(null); setSentNote(`Message sent to ${to}. You can still publish your campaign while you wait for their reply.`); }} />}
+      {sentNote && <div className="hcal-toast my-toast" role="status">{sentNote}</div>}
     </div>
   );
 }
@@ -1069,12 +1078,14 @@ function messageToThem(m: Match): string[] {
 }
 
 /** The overlap popup: one side-by-side table (like the duplication review), facts only, a Match or Different tag per row. */
-function MatchAlert({ matches, onEdit, onPublish }: { matches: Match[]; onEdit: () => void; onPublish: () => void }) {
+function MatchAlert({ matches, onEdit, onPublish, onSent }: { matches: Match[]; onEdit: () => void; onPublish: () => void; onSent: (to: string) => void }) {
   const [at, setAt] = useState(0);
-  // compare: the side-by-side table. view: the other campaign's details. message: write to its owner. sent: done.
-  const [pane, setPane] = useState<'compare' | 'view' | 'message' | 'sent'>('compare');
+  // compare: the side-by-side table (alert). view: the other campaign's details. message: write to its owner.
+  const [pane, setPane] = useState<'compare' | 'view' | 'message'>('compare');
   const [extra, setExtra] = useState('');
   const [sentTo, setSentTo] = useState<string[]>([]);
+  const [shareCamp, setShareCamp] = useState(false);
+  const [shareContact, setShareContact] = useState(false);
   const m = matches[at];
   const p = partnerOf(m.other.partner);
   const twice = matches[0].score >= 95;
@@ -1097,35 +1108,86 @@ function MatchAlert({ matches, onEdit, onPublish }: { matches: Match[]; onEdit: 
   ];
   // The Result column: Match, part the same, or Different, as a tag.
   const tag = (r: Row) => r.res === 'same' ? <Tag label="Match" type="error" showIcon={false} stroke />
-    : r.res === 'part' ? <Tag label={r.label === 'Dates' ? `${m.common} ${m.common === 1 ? 'day' : 'days'} the same` : `${count(m.shared.length)} the same`} type="warning" showIcon={false} stroke />
+    : r.res === 'part' ? <Tag label={r.label === 'Dates' ? `${m.common} ${m.common === 1 ? 'day' : 'days'} in common` : `${count(m.shared.length)} in common`} type="warning" showIcon={false} stroke />
     : <Tag label="Different" type="success" showIcon={false} stroke />;
   const todo = twice
     ? [`Check with ${p.name} whether this is the same campaign.`, 'If it is the same campaign, go back and do not add this one.']
     : suggestions(m);
+  // Their campaign and the message are their own popup: the alert closes, your campaign draft stays as it is.
+  if (pane !== 'compare') {
+    const sent = sentTo.includes(m.other.id);
+    return createPortal(
+      <PopUp className="ma-pop ma-side" heading={pane === 'message' ? `Message to ${p.name}` : 'Their Campaign'} onClose={onEdit} onOverlayClick={onEdit}
+        description={pane === 'message'
+          ? `We send this message to ${p.name} by email. Add your request or idea, and choose what you share with them. Their email stays private.`
+          : `What ${p.name} has added to the calendar for this campaign.`}
+        footerChildren={pane === 'message' ? [
+          <Button key="cancel" variation="secondary" label="Cancel" onClick={() => setPane('view')} />,
+          <Button key="send" variation="primary" label="Send Message" isDisabled={!(shareCamp && shareContact)} onClick={() => { setSentTo([...new Set([...sentTo, m.other.id])]); onSent(p.name); }} />,
+        ] : [
+          <Button key="pub" variation="secondary" label="Skip and Add" onClick={onPublish} />,
+          sent ? null : <Button key="msg" variation="primary" icon="Email" label="Send a Message" onClick={() => setPane('message')} />,
+        ].filter(Boolean)}>
+        {pane === 'view' && (
+          <div className="ma-them">
+            <div className="ma-them-head">
+              <img className="ma-logo" src={p.logo} alt="" />
+              <span><strong>{kindOf(m.other)}</strong><span>{p.name}</span></span>
+            </div>
+            <dl className="ma-dl">
+              <div><dt>Disease</dt><dd>{diseaseOf(m.other.disease).label}</dd></div>
+              <div><dt>What is delivered</dt><dd>{m.other.intervention || '–'}</dd></div>
+              <div><dt>Dates</dt><dd>{m.other.rounds.map((r, k) => <span key={k}>{m.other.rounds.length > 1 ? `Round ${k + 1}: ` : ''}{fmtRange(toDay(r.start), toDay(r.end))}</span>)}</dd></div>
+              <div><dt>Boundaries</dt><dd>{m.other.districts.join(', ')}, {countryOf(m.other.country).name}</dd></div>
+              <div><dt>Stage</dt><dd>{m.other.stage}</dd></div>
+            </dl>
+          </div>
+        )}
+        {pane === 'message' && (
+          <div className="ma-msg">
+            <div className={`ma-msg-box ${m.score >= 80 ? 'is-strong' : 'is-good'}`} aria-label="What they will get">
+              <strong>{messageToThem(m)[0]}</strong>
+              <ul>{messageToThem(m).slice(1).map((t) => <li key={t}>{t}</li>)}</ul>
+            </div>
+            <label htmlFor="ma-note" className="ma-msg-label">Your request or idea <span className="ac-opt">(optional)</span></label>
+            <textarea id="ma-note" className="ma-note-in" rows={3} value={extra} onChange={(e) => setExtra(e.target.value)} />
+            {/* Nothing is shared unless the person ticks it. */}
+            <fieldset className="ma-consent">
+              <legend className="ux-visually-hidden">What you share with {p.name}</legend>
+              <label className="ma-ck">
+                <input type="checkbox" checked={shareCamp} onChange={(e) => setShareCamp(e.target.checked)} />
+                <span>I agree to share my campaign details (name, disease, dates and boundaries) with {p.name}.</span>
+              </label>
+              <label className="ma-ck">
+                <input type="checkbox" checked={shareContact} onChange={(e) => setShareContact(e.target.checked)} />
+                <span>I agree to share my name and email with {p.name}, so they can reply to me directly.</span>
+              </label>
+            </fieldset>
+          </div>
+        )}
+      </PopUp>,
+      document.body,
+    );
+  }
+
   return createPortal(
     <PopUp className="ma-pop" type="alert" alertHeading={heading} alertMessage={message} onClose={onEdit} onOverlayClick={onEdit}
       showAlertAsSvg iconFill="#B91900"
-      footerChildren={pane === 'message' ? [
-        <Button key="cancel" variation="secondary" label="Cancel" onClick={() => setPane('view')} />,
-        <Button key="send" variation="primary" label="Send Message" onClick={() => { setSentTo([...new Set([...sentTo, m.other.id])]); setPane('sent'); }} />,
-      ] : [
-        <Button key="pub" variation="secondary" label="Add My Campaign Anyway" onClick={onPublish} />,
-        pane === 'compare' ? <Button key="view" variation="primary" label="View Their Campaign" onClick={() => setPane('view')} />
-          : pane === 'view' && !sentTo.includes(m.other.id) ? <Button key="msg" variation="primary" icon="Email" label="Send a Message" onClick={() => setPane('message')} />
-          : null,
-      ].filter(Boolean)}>
+      footerChildren={[
+        <Button key="pub" variation="secondary" label="Skip and Add" onClick={onPublish} />,
+        <Button key="view" variation="primary" label="View Their Campaign" onClick={() => setPane('view')} />,
+      ]}>
       {/* The cross closes the popup and goes back to edit the campaign. */}
       <button type="button" className="ma-x" aria-label="Close and go back to edit" title="Close" onClick={onEdit}><Icon name="Close" size={24} /></button>
       {matches.length > 1 && (
         <div className="ma-pick" role="group" aria-label="Campaigns at the same time">
           {matches.map((x, k) => (
-            <button key={x.other.id} type="button" className={k === at ? 'is-on' : ''} aria-pressed={k === at} onClick={() => { setAt(k); setPane('compare'); setExtra(''); }}>
+            <button key={x.other.id} type="button" className={k === at ? 'is-on' : ''} aria-pressed={k === at} onClick={() => { setAt(k); setExtra(''); }}>
               {kindOf(x.other)}<span>{partnerOf(x.other.partner).name}</span>
             </button>
           ))}
         </div>
       )}
-      {pane === 'compare' && <>
       {shared && (
         <p className="ma-bar">{m.score}% Match Found</p>
       )}
@@ -1143,48 +1205,6 @@ function MatchAlert({ matches, onEdit, onPublish }: { matches: Match[]; onEdit: 
       {todo.length > 0 && (
         <AlertCard label="What You Can Do" className="ma-todo"
           additionalElements={[<ul key="t">{todo.map((t) => <li key={t}>{t}</li>)}</ul>]} />
-      )}
-      </>}
-      {pane !== 'compare' && (
-        <button type="button" className="ma-back" onClick={() => setPane(pane === 'message' ? 'view' : 'compare')}>
-          <Icon name="ArrowBack" size={18} />{pane === 'message' ? 'Back to their campaign' : 'Back to the comparison'}
-        </button>
-      )}
-      {pane === 'view' && (
-        <div className="ma-them">
-          <div className="ma-them-head">
-            <img className="ma-logo" src={p.logo} alt="" />
-            <span><strong>{kindOf(m.other)}</strong><span>{p.name}</span></span>
-          </div>
-          <dl className="ma-dl">
-            <div><dt>Disease</dt><dd>{diseaseOf(m.other.disease).label}</dd></div>
-            <div><dt>What is delivered</dt><dd>{m.other.intervention || '–'}</dd></div>
-            <div><dt>Dates</dt><dd>{m.other.rounds.map((r, k) => <span key={k}>{m.other.rounds.length > 1 ? `Round ${k + 1}: ` : ''}{fmtRange(toDay(r.start), toDay(r.end))}</span>)}</dd></div>
-            <div><dt>Boundaries</dt><dd>{m.other.districts.join(', ')}, {countryOf(m.other.country).name}</dd></div>
-            <div><dt>Stage</dt><dd>{m.other.stage}</dd></div>
-          </dl>
-          {sentTo.includes(m.other.id)
-            ? <p className="ma-sent-note"><Icon name="CheckCircle" size={18} />You sent a message to {p.name}.</p>
-            : null}
-        </div>
-      )}
-      {pane === 'message' && (
-        <div className="ma-msg">
-          <h3>Message to {p.name}</h3>
-          <p className="ma-msg-lead">We send this to the email {p.name} gave when they added the campaign. Their email stays private.</p>
-          <div className="ma-msg-box" aria-label="What they will get">
-            <strong>{messageToThem(m)[0]}</strong>
-            <ul>{messageToThem(m).slice(1).map((t) => <li key={t}>{t}</li>)}</ul>
-          </div>
-          <label htmlFor="ma-note" className="ma-msg-label">Add a note <span className="ac-opt">(optional)</span></label>
-          <textarea id="ma-note" className="ma-note-in" rows={3} value={extra} onChange={(e) => setExtra(e.target.value)} />
-        </div>
-      )}
-      {pane === 'sent' && (
-        <div className="ma-done" role="status">
-          <Icon name="CheckCircle" size={24} />
-          <span><strong>Message sent to {p.name}</strong>They will get it by email. You can still add your campaign, or close this to go back and edit it.</span>
-        </div>
       )}
     </PopUp>,
     document.body,
