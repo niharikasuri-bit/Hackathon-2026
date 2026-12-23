@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Dropdown, Stepper, TextInput } from '@egovernments/digit-ui-components';
 import { Icon } from '../components/Icon';
@@ -518,7 +518,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
           <section className="ac-box" aria-labelledby={`${uid}-sh`}>
             <h2 id={`${uid}-sh`}>Sign in to {platformOf(remote).name}</h2>
             <p className="ac-box-lead">We only read your campaign names, dates and places.</p>
-            <div className="ac-grid">
+            <div className="ac-grid ac-signin">
               {signIn.map((f) => {
                 const k = `c-${f.key}`;
                 return (
@@ -790,17 +790,6 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
       );
   }
 
-  /* ----- "Your campaign" panel: what has been answered so far ----- */
-  const evCount = filledEvents(d).length;
-  const summary: { key: Screen; label: string; icon: string; value: string }[] = [
-    { key: 'type', label: 'Type', icon: 'List', value: ty?.label ?? '' },
-    { key: 'when', label: 'When', icon: 'Schedule', value: d.start && d.end ? `${dayRange(d.start, d.end)}${evCount ? ` · ${evCount} ${evCount === 1 ? 'event' : 'events'}` : ''}` : '' },
-    {
-      key: 'where', label: 'Where', icon: 'LocationOn',
-      value: d.country ? [countryOf(d.country).name, ...(screen === 'where' ? draftPath : d.areas[0]?.path ?? [])].join(' › ') : '',
-    },
-    { key: 'stage', label: 'Stage', icon: 'CheckCircle', value: skipStage && d.start ? 'Ongoing' : d.stage },
-  ];
 
   return (
     <div className="my cn">
@@ -813,23 +802,17 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
       </header>
 
       <main className="my-main cn-main ac">
-        <div className="ac-context pk-head cs-band">
-          <div>
-            <p className="ac-eyebrow">Add Campaign to Calendar</p>
-            <p className="ac-band-lead">Put your campaign on the shared calendar, so other organisations can see where and when it runs.</p>
-          </div>
-          {mode && screen !== 'start' && (
-            <p className="ac-way-now">
-              <span>{MODE_LABEL[mode]}</span>
-              <button type="button" className="ac-edit" onClick={() => go('start')}>
-                Change<span className="ux-visually-hidden"> how you add your campaign</span>
-              </button>
-            </p>
-          )}
-        </div>
-        <div className={`ac-layout${mode === 'manual' && screen !== 'start' ? ' has-side' : ''}`}>
+        <nav className="ac-crumbs" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="#/home">Home</a></li>
+            <li><a href="#/my">My Campaigns</a></li>
+            <li><span aria-current="page">Add Campaign</span></li>
+          </ol>
+        </nav>
+        <div className="ac-layout">
           <section className="cg ac-card" aria-labelledby={`${uid}-h`}>
             {mode === 'manual' && stepAt >= 0 && (
+              <div className="ac-stepper-wrap" style={{ '--n': steps.length } as CSSProperties}>
               <Stepper
                 className="ac-stepper"
                 customSteps={Object.fromEntries(steps.map((s, i) => [i, s.label]))}
@@ -841,6 +824,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
                   go(steps[i].key as Screen);
                 }}
               />
+              </div>
             )}
             <h1 id={`${uid}-h`} ref={headingRef} tabIndex={-1}>{title}</h1>
             {lead && <p className="ac-lead">{lead}</p>}
@@ -848,22 +832,6 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
               {body}
             </form>
           </section>
-          {mode === 'manual' && screen !== 'start' && (
-            <aside className="ac-side" aria-labelledby={`${uid}-sum`}>
-              <h2 id={`${uid}-sum`}>Your campaign</h2>
-              <ul>
-                {summary.map((s) => (
-                  <li key={s.key} className={`${s.value ? 'is-done' : ''}${screen === s.key ? ' is-now' : ''}`}>
-                    <span className="ac-side-ic" aria-hidden="true"><Icon name={s.value ? 'CheckCircle' : s.icon} size={20} /></span>
-                    <span className="ac-side-text">
-                      <span className="ac-side-k">{s.label}</span>
-                      <span className="ac-side-v">{s.value || 'Not added yet'}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-          )}
         </div>
         <footer className="cg-bar cn-bar">
           <Button variation="secondary" icon="ArrowBack" label="Back" onClick={onBackStep} />

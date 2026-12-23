@@ -151,12 +151,12 @@
 .hw-uic { flex: 0 0 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #e6eef5; color: #0b4b66; }
 .hw-go { flex: 0 0 auto; padding: 4px 6px; border-radius: 4px; font-size: 14px; font-weight: 500; color: #a33e0b; text-decoration: underline; text-underline-offset: 3px; }
 .hw-go:hover { background: #fbeee8; }
-.hw-go:focus-visible, .hw-foot a:focus-visible, .hw-foot button:focus-visible { outline: 3px solid #0b4b66; outline-offset: 2px; }
+.hw-go:focus-visible, .hw-foot a:focus-visible, .hw-foot button:not([class*='digit-button']):focus-visible { outline: 3px solid #0b4b66; outline-offset: 2px; }
 .hw-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; color: #505a5f; }
 .hw-empty p { margin: 0; max-width: 320px; }
 .hw-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid #eee; }
-.hw-foot a, .hw-foot button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; border: 0; background: none; font: 500 15px Roboto, sans-serif; color: #a33e0b; text-decoration: none; cursor: pointer; }
-.hw-foot a:hover, .hw-foot button:hover { text-decoration: underline; }
+.hw-foot a, .hw-foot button:not([class*='digit-button']) { display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; border: 0; background: none; font: 500 15px Roboto, sans-serif; color: #a33e0b; text-decoration: none; cursor: pointer; }
+.hw-foot a:hover, .hw-foot button:not([class*='digit-button']):hover { text-decoration: underline; }
 .hw .cs-tag.is-live { flex: 0 0 auto; }
 
 @media (max-width: 1000px) { .hw-grid { grid-template-columns: 1fr; } }
@@ -224,3 +224,31 @@
 .hw-metrics li.is-green strong, .hw-metrics li.is-green .hw-m-t, .hw-metrics li.is-green .ux-icon { color: #00703c; }
 .hw-metrics li.is-purple strong, .hw-metrics li.is-purple .hw-m-t, .hw-metrics li.is-purple .ux-icon { color: #5b3fa8; }
 .cs .cs-home.hm { max-width: none; }
+
+/* Metric cards jump to their section; the section flashes so the eye finds it */
+.hw-metrics a { display: flex; flex-direction: column; gap: 8px; height: 100%; text-decoration: none; color: inherit; }
+.hw-metrics li { padding: 0; transition: transform .15s, box-shadow .15s; }
+.hw-metrics li > a { padding: 18px 20px; border-radius: 12px; }
+.hw-metrics li:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgb(16 24 40 / 0.12); }
+.hw-metrics a:focus-visible { outline: 3px solid #0b4b66; outline-offset: 2px; }
+.hw-metrics .hw-m-t::after { content: '→'; margin-left: auto; padding-left: 8px; }
+#hw-mine, #hw-same, #cs-updates, #hw-other { scroll-margin-top: 80px; }
+#hw-mine:focus, #hw-same:focus, #hw-other:focus { outline: none; }
+.is-flash { animation: hw-flash 1.8s ease-out; }
+@keyframes hw-flash { 0%, 30% { box-shadow: 0 0 0 4px #c84c0e, 0 6px 18px rgb(16 24 40 / 0.05); } 100% { box-shadow: 0 0 0 4px rgb(200 76 14 / 0), 0 6px 18px rgb(16 24 40 / 0.05); } }
+@media (prefers-reduced-motion: reduce) { .is-flash { animation: none; box-shadow: 0 0 0 4px #c84c0e; } }
+.hw-sec-head .my-views { margin: 0; }
+.cs a.cs-digit-link { padding: 4px; border-radius: 6px; }
+.cs a.cs-digit-link:focus-visible { outline: 3px solid #0b4b66; outline-offset: 2px; }
+.hw-camp .hw-camp-sub { display: flex; align-items: center; gap: 8px; }
+.hw-camp-logo { width: 28px; height: 28px; flex: none; object-fit: contain; border: 1px solid #d6d5d4; border-radius: 6px; background: #fff; padding: 2px; }
+.hw-camp .hw-camp-logo { width: auto; height: 28px; max-width: 72px; padding: 3px 4px; }
+.hw-camp .hw-camp-logo { max-width: 96px; height: 32px; }
+/* Updates widget matches its purple metric card */
+#cs-updates .hw-uic { background: #f1ecfb; color: #5b3fa8; }
+#cs-updates .cs-new { background: #5b3fa8; }
+#cs-updates .hw-list li.is-unread::before { background: #5b3fa8; }
+/* Dropdown lists: thin, quiet scrollbar */
+.cs .digit-dropdown-options-card, .cs [class*='dropdown-options'] { scrollbar-width: thin; scrollbar-color: #c9cdd2 transparent; }
+.cs .digit-dropdown-options-card::-webkit-scrollbar, .cs [class*='dropdown-options']::-webkit-scrollbar { width: 6px; }
+.cs .digit-dropdown-options-card::-webkit-scrollbar-thumb, .cs [class*='dropdown-options']::-webkit-scrollbar-thumb { background: #c9cdd2; border-radius: 6px; }

@@ -13,7 +13,7 @@
 .cs .my { min-height: 0; background: transparent; }
 .cs .my-top { display: none; }
 .cs .my-main { padding: 0; }
-.cs .cn .cg-bar.cn-bar { left: 240px; }
+.cs .cn .cg-bar.cn-bar { left: 248px; }
 @media (max-width: 720px) { .cs .cn .cg-bar.cn-bar { left: 0; } }
 
 /* Home */
@@ -176,6 +176,12 @@
 .cs .cs-org { gap: 10px; }
 .cs .cs-org .sh-org-name { font-weight: 500; }
 .cs a.cs-org { padding: 4px 8px; border-radius: 8px; color: #363636; text-decoration: none; }
-.cs a.cs-org:hover { background: #fbeee8; }
-.cs a.cs-org[aria-current='page'] { background: #fbeee8; }
+.cs a.cs-org:hover .sh-org-name { text-decoration: underline; }
+.cs a.cs-org[aria-current='page'] { background: none; }
 .cs a.cs-org:focus-visible { outline: 3px solid #0b4b66; outline-offset: 2px; }
+.cs.sh { overflow-x: clip; }
+/* Signed-in pages never scroll sideways: wide tables scroll inside their own box */
+html:has(.cs.sh), body:has(.cs.sh) { overflow-x: hidden; }
+/* Add Campaign flow: light grey page, white question card */
+.cs .sh-content:has(.ac), .cs .sh-content:has(.ac) .sh-main { background: #f5f5f5; }
+.cs .ac .ac-card { background: #fff; }

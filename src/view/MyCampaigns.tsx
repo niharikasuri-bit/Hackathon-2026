@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
-import { Button, Dropdown } from '@egovernments/digit-ui-components';
+import type { ChangeEvent, CSSProperties, FormEvent, MouseEvent as RMouseEvent } from 'react';
+import { AlertCard, Button, Dropdown } from '@egovernments/digit-ui-components';
 import { LOGO } from '../logo';
 import { Icon } from '../components/Icon';
 import { COUNTRIES, DISEASES, countryOf, diseaseOf, fmt, fmtRange, toDay, todayDay, type DiseaseKey } from './data';
@@ -28,12 +28,12 @@ const stamp = (iso: string) => {
 
 const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
-type Tab = 'details' | 'log';
 
 export function MyCampaigns() {
   const [data, setData] = useState<MyData>(loadMy);
   const [fresh, setFresh] = useState(routeNew);
-  const [open, setOpen] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ mode: 'edit' | 'delete'; c: MyCampaign } | null>(null);
+  const [edit, setEdit] = useState<{ c: MyCampaign; reason: string } | null>(null);
   const [layout, setLayout] = useState<'list' | 'cards'>('list');
   const [toast, setToast] = useState('');
   const today = useMemo(() => todayDay(), []);
@@ -51,29 +51,29 @@ export function MyCampaigns() {
 
   const { campaigns } = data;
   const newOne = campaigns.find((c) => c.id === fresh);
-  const current = campaigns.find((c) => c.id === open) ?? null;
+  const onAsk = (mode: 'edit' | 'delete', c: MyCampaign, el: HTMLElement) => { opener.current = el; setAsk({ mode, c }); };
+  const back = () => requestAnimationFrame(() => opener.current?.focus());
 
   const save = (c: MyCampaign, changes: string[]) => {
     const next: MyCampaign = { ...c, log: [...changes.map((what) => ({ at: nowStamp(), what })), ...c.log] };
     const d = { ...data, campaigns: data.campaigns.map((x) => (x.id === c.id ? next : x)) };
     setData(d);
     saveMy(d);
+    setEdit(null);
+    back();
     setToast(`Saved. People on the calendar now see the new details for ${c.name}.`);
   };
 
   const remove = (c: MyCampaign, why: string) => {
-    const d = { ...data, campaigns: data.campaigns.filter((x) => x.id !== c.id) };
+    const gone = { id: c.id, name: c.name, country: c.country, at: nowStamp(), why, log: c.log };
+    const d = { ...data, campaigns: data.campaigns.filter((x) => x.id !== c.id), removed: [gone, ...(data.removed || [])] };
     setData(d);
     saveMy(d);
-    setOpen(null);
+    setAsk(null);
     setToast(`Deleted. ${c.name} is no longer on the calendar${why ? ` (${why.toLowerCase()})` : ''}.`);
     requestAnimationFrame(() => h1.current?.focus());
   };
 
-  const close = () => {
-    setOpen(null);
-    requestAnimationFrame(() => opener.current?.focus());
-  };
 
   return (
     <div className="my">
@@ -90,7 +90,7 @@ export function MyCampaigns() {
         <header className="pk-head cs-band my-band">
           <div>
             <h1 ref={h1} tabIndex={-1}>My Campaigns</h1>
-            <p>Every campaign you have put on the calendar. Open a campaign to change its details or see what changed.</p>
+            <p>Every campaign you have put on the calendar. Change or delete a campaign from its row.</p>
           </div>
           <Button label="Add Campaign" variation="primary" size="medium" icon="Add" onClick={() => { window.location.hash = '#/add'; }} />
         </header>
@@ -133,8 +133,7 @@ export function MyCampaigns() {
               const pf = platformOf(c.platform);
               return (
                 <li key={c.id}>
-                  <button type="button" className="my-card" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}
-                    onClick={(e) => { opener.current = e.currentTarget; setOpen(c.id); }}>
+                  <div className="my-card" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}>
                     <span className="my-card-band">
                       <span className="my-card-disease">{d.label}</span>
                       <span className={`my-pill is-${st.toLowerCase()}`}>{st === 'Ongoing' && <i aria-hidden="true" />}{st}</span>
@@ -142,14 +141,13 @@ export function MyCampaigns() {
                     <span className="my-card-body">
                       <strong className="my-card-name">{c.name}</strong>
                       <span className="my-card-line">{countryOf(c.country).name} · {fmtRange(toDay(c.start), toDay(c.end))}</span>
-                      <span className="my-card-line">{c.places}</span>
                       <span className="my-card-src"><PlatformMark k={c.platform} size={24} /> {c.platform === 'manual' ? 'Added manually' : `From ${pf.name}`}</span>
+                      <span className="my-card-fol"><Icon name="Group" size={18} /><strong>{c.followers.length}</strong> {c.followers.length === 1 ? 'person follows this campaign' : 'people follow this campaign'}</span>
                     </span>
                     <span className="my-card-foot">
-                      <span>{c.followers.length} {c.followers.length === 1 ? 'follower' : 'followers'}</span>
-                      <span className="my-card-edits">{c.log.length} {c.log.length === 1 ? 'change' : 'changes'}</span>
+                      <RowActions c={c} onAsk={onAsk} />
                     </span>
-                  </button>
+                  </div>
                 </li>
               );
             })}
@@ -179,16 +177,13 @@ export function MyCampaigns() {
                         <span className="my-t-name">{c.name}</span>
                         <span className="my-t-dz" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}>{d.short}</span>
                       </th>
-                      <td>{countryOf(c.country).name}{c.places ? <span className="my-t-sub">{c.places}</span> : null}</td>
+                      <td>{countryOf(c.country).name}</td>
                       <td>{fmtRange(toDay(c.start), toDay(c.end))}</td>
                       <td><span className={`my-pill is-${st.toLowerCase()}`}>{st === 'Ongoing' && <i aria-hidden="true" />}{st}</span></td>
                       <td><span className="my-t-src"><PlatformMark k={c.platform} size={24} />{c.platform === 'manual' ? 'Added manually' : pf.name}</span></td>
                       <td>{c.followers.length}</td>
                       <td>
-                        <div className="geo-row-actions">
-                          <Button variation="secondary" label="View Details" size="medium"
-                            onClick={(e: React.MouseEvent<HTMLElement>) => { opener.current = e.currentTarget as HTMLElement; setOpen(c.id); }} />
-                        </div>
+                        <RowActions c={c} onAsk={onAsk} />
                       </td>
                     </tr>
                   );
@@ -200,7 +195,17 @@ export function MyCampaigns() {
         )}
       </main>
 
-      {current && <Panel c={current} onClose={close} onSave={save} onDelete={remove} />}
+      {ask && (
+        <ReasonDialog mode={ask.mode} name={ask.c.name}
+          onCancel={() => { setAsk(null); back(); }}
+          onContinue={(why) => {
+            const { mode, c } = ask;
+            setAsk(null);
+            if (mode === 'edit') setEdit({ c, reason: why });
+            else remove(c, why);
+          }} />
+      )}
+      {edit && <EditDialog c={edit.c} reason={edit.reason} onCancel={() => { setEdit(null); back(); }} onSave={save} />}
       {toast && <div className="hcal-toast my-toast" role="status">{toast}</div>}
     </div>
   );
@@ -210,29 +215,21 @@ export function MyCampaigns() {
 
 type Draft = { name: string; country: string; disease: DiseaseKey; start: string; end: string; places: string };
 
-function Panel({ c, onClose, onSave, onDelete }: { c: MyCampaign; onClose: () => void; onSave: (c: MyCampaign, changes: string[]) => void; onDelete: (c: MyCampaign, reason: string) => void }) {
+/** Edit popup, Studio style: the campaign's details in a form, Cancel + Save Changes. */
+function EditDialog({ c, reason, onCancel, onSave }: { c: MyCampaign; reason: string; onCancel: () => void; onSave: (c: MyCampaign, changes: string[]) => void }) {
   const uid = useId();
-  const [tab, setTab] = useState<Tab>('details');
-  const [editing, setEditing] = useState(false);
-  const [ask, setAsk] = useState<'edit' | 'delete' | null>(null);
-  const [reason, setReason] = useState('');
+  const ref = useRef<HTMLDialogElement>(null);
   const [d, setD] = useState<Draft>({ name: c.name, country: c.country, disease: c.disease, start: c.start, end: c.end, places: c.places });
   const [err, setErr] = useState('');
-  const title = useRef<HTMLHeadingElement>(null);
-  const pf = platformOf(c.platform);
-
   useEffect(() => {
-    title.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+    el?.querySelector<HTMLInputElement>('input')?.focus();
+  }, []);
   const countryOpts = COUNTRIES.map((x) => ({ code: x.code, name: x.name }));
   const diseaseOpts = DISEASES.map((x) => ({ code: x.key, name: x.label }));
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
     if (!d.name.trim() || !d.places.trim() || !d.start || !d.end) return setErr('Fill in every field before saving.');
     if (d.end < d.start) return setErr('The end date must be on or after the start date.');
     const changes: string[] = [];
@@ -242,113 +239,169 @@ function Panel({ c, onClose, onSave, onDelete }: { c: MyCampaign; onClose: () =>
     if (d.start !== c.start) changes.push(`Changed the start date from ${fmt(toDay(c.start))} to ${fmt(toDay(d.start))}`);
     if (d.end !== c.end) changes.push(`Changed the end date from ${fmt(toDay(c.end))} to ${fmt(toDay(d.end))}`);
     if (d.places.trim() !== c.places) changes.push(`Changed the districts or regions from ${c.places} to ${d.places.trim()}`);
-    setErr('');
-    setEditing(false);
-    if (changes.length) onSave({ ...c, ...d, name: d.name.trim(), places: d.places.trim() }, reason ? [...changes, `Reason: ${reason}`] : changes);
+    if (!changes.length) return onCancel();
+    onSave({ ...c, ...d, name: d.name.trim(), places: d.places.trim() }, reason ? [...changes, `Reason: ${reason}`] : changes);
   };
-
-  const rows: [string, string][] = [
-    ['Country', countryOf(c.country).name],
-    ['Disease', diseaseOf(c.disease).label],
-    ['Dates', fmtRange(toDay(c.start), toDay(c.end))],
-    ['Districts or regions', c.places],
-    ['Added from', c.platform === 'manual' ? 'Added manually' : pf.name],
-    ...(pf.id ? [[pf.id.label, c.identifier] as [string, string]] : []),
-  ];
-
   return (
-    <div className="my-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="my-panel" role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`}>
-        <div className="my-panel-head">
-          <h2 id={`${uid}-t`} ref={title} tabIndex={-1}>{c.name}</h2>
-          <button type="button" className="my-x" aria-label="Close" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-          </button>
+    <dialog ref={ref} className="rs-dlg ed-dlg" aria-labelledby={`${uid}-t`} onCancel={(e) => { e.preventDefault(); onCancel(); }}>
+      <div className="rs-head">
+        <h2 id={`${uid}-t`}>Edit {c.name}</h2>
+        <button type="button" className="my-x" aria-label="Close" onClick={onCancel}>
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      <p className="rs-desc">People on the calendar see the new details as soon as you save.</p>
+      <form className="my-form" onSubmit={submit} noValidate>
+        {err && <p className="rs-err" role="alert">{err}</p>}
+        <label htmlFor={`${uid}-name`}>Campaign name</label>
+        <input id={`${uid}-name`} className="my-input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+        <div className="my-two">
+          <div>
+            <label id={`${uid}-co`}>Country</label>
+            <div aria-labelledby={`${uid}-co`}>
+              <Dropdown option={countryOpts} optionKey="name" selected={countryOpts.find((o) => o.code === d.country)}
+                select={(o: { code: string }) => setD({ ...d, country: o.code })} isSearchable ariaLabel="Country" t={(x: string) => x} />
+            </div>
+          </div>
+          <div>
+            <label id={`${uid}-di`}>Disease</label>
+            <div aria-labelledby={`${uid}-di`}>
+              <Dropdown option={diseaseOpts} optionKey="name" selected={diseaseOpts.find((o) => o.code === d.disease)}
+                select={(o: { code: DiseaseKey }) => setD({ ...d, disease: o.code })} isSearchable={false} ariaLabel="Disease" t={(x: string) => x} />
+            </div>
+          </div>
         </div>
-        <div className="my-tabs" role="tablist" aria-label="Campaign">
-          {([['details', 'Details'], ['log', `Change log (${c.log.length})`]] as [Tab, string][]).map(([k, l]) => (
-            <button key={k} type="button" role="tab" id={`${uid}-tab-${k}`} aria-selected={tab === k} aria-controls={`${uid}-pane`}
-              className={tab === k ? 'is-on' : undefined} onClick={() => setTab(k)}>{l}</button>
-          ))}
+        <div className="my-two">
+          <div>
+            <label htmlFor={`${uid}-s`}>Start date</label>
+            <input id={`${uid}-s`} type="date" className="my-input" value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} />
+          </div>
+          <div>
+            <label htmlFor={`${uid}-e`}>End date</label>
+            <input id={`${uid}-e`} type="date" className="my-input" value={d.end} min={d.start} onChange={(e) => setD({ ...d, end: e.target.value })} />
+          </div>
         </div>
+        <label htmlFor={`${uid}-p`}>Districts or regions</label>
+        <input id={`${uid}-p`} className="my-input" value={d.places} onChange={(e) => setD({ ...d, places: e.target.value })} />
+        <div className="rs-acts">
+          <Button label="Cancel" variation="secondary" size="medium" onClick={onCancel} />
+          <Button label="Save Changes" variation="primary" size="medium" onClick={() => submit()} />
+        </div>
+      </form>
+    </dialog>
+  );
+}
 
-        {ask && (
-          <ReasonDialog mode={ask} name={c.name}
-            onCancel={() => setAsk(null)}
-            onContinue={(why) => {
-              const m = ask;
-              setAsk(null);
-              if (m === 'edit') { setReason(why); setEditing(true); }
-              else onDelete(c, why);
-            }} />
+type LogRow = { at: string; id: string; campaign: string; country: string; what: string; why: string };
+
+/** Every change made to your campaigns, newest first. Edits are saved with a "Reason: …" line; it is shown in its own column. */
+function logRows(d: MyData): LogRow[] {
+  const rows: LogRow[] = [];
+  const add = (id: string, campaign: string, country: string, log: { at: string; what: string }[]) => {
+    const why = new Map(log.filter((l) => l.what.startsWith('Reason: ')).map((l) => [l.at, l.what.slice(8)]));
+    log.filter((l) => !l.what.startsWith('Reason: ')).forEach((l) => rows.push({ at: l.at, id, campaign, country, what: l.what, why: why.get(l.at) || '' }));
+  };
+  d.campaigns.forEach((c) => add(c.id, c.name, c.country, c.log));
+  (d.removed || []).forEach((r) => {
+    add(r.id, r.name, r.country, r.log);
+    rows.push({ at: r.at, id: r.id, campaign: r.name, country: r.country, what: 'Deleted the campaign. It is no longer on the calendar.', why: r.why });
+  });
+  return rows.sort((x, y) => (x.at < y.at ? 1 : -1));
+}
+
+/** Change Log page: every change to your campaigns in one table. #/changes/<id> opens it for one campaign. */
+export function ChangeLogPage() {
+  const data = useMemo(loadMy, []);
+  const all = useMemo(() => logRows(data), [data]);
+  const h1 = useRef<HTMLHeadingElement>(null);
+  const names = useMemo(() => {
+    const m = new Map<string, string>();
+    all.forEach((r) => m.set(r.id, r.campaign));
+    data.campaigns.forEach((c) => m.set(c.id, c.name));
+    return [{ code: '', name: 'All campaigns' }, ...[...m].map(([code, name]) => ({ code, name }))];
+  }, [all, data]);
+  const [pick, setPick] = useState(() => decodeURIComponent(window.location.hash.split('/')[2] || ''));
+  useEffect(() => { h1.current?.focus(); }, []);
+  const rows = pick ? all.filter((r) => r.id === pick) : all;
+  const chosen = names.find((n) => n.code === pick) || names[0];
+  return (
+    <div className="cs-my">
+      <main className="my-main">
+        <Button variation="link" icon="ArrowBack" label="Back" className="cl-back" onClick={() => { window.location.hash = '#/my'; }} />
+        <header className="pk-head cs-band my-band">
+          <div>
+            <h1 ref={h1} tabIndex={-1}>Change Log</h1>
+            <p>Every change you made to your campaigns, newest first.</p>
+          </div>
+        </header>
+        <div className="my-h2-row cl-filter">
+          <label className="cl-label" htmlFor="cl-pick">Campaign</label>
+          <div className="cl-drop">
+            <Dropdown option={names} optionKey="name" selected={chosen} t={(x: string) => x} ariaLabel="Campaign"
+              select={(o: { code: string }) => { setPick(o.code); window.history.replaceState(null, '', o.code ? `#/changes/${encodeURIComponent(o.code)}` : '#/changes'); }} />
+          </div>
+          <span className="my-count">{rows.length} {rows.length === 1 ? 'change' : 'changes'}</span>
+        </div>
+        {rows.length === 0 ? (
+          <div className="my-empty"><p>No changes yet.</p></div>
+        ) : (
+          <div className="pt-panel tm-panel my-table-wrap">
+            <table className="geo-table my-table cl-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date and time</th>
+                  <th scope="col">Campaign</th>
+                  <th scope="col">Country</th>
+                  <th scope="col">What changed</th>
+                  <th scope="col">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <td><time dateTime={r.at}>{stamp(r.at)}</time></td>
+                    <th scope="row"><span className="my-t-name">{r.campaign}</span></th>
+                    <td>{countryOf(r.country).name}</td>
+                    <td>{r.what}</td>
+                    <td>{r.why || <span className="cl-none">Not given</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        <div className="my-pane" id={`${uid}-pane`} role="tabpanel" aria-labelledby={`${uid}-tab-${tab}`}>
-          {tab === 'details' && !editing && (
-            <>
-              <dl className="my-dl">
-                {rows.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
-              </dl>
-              <div className="my-detail-actions">
-                <Button label="Edit Details" variation="secondary" size="medium" icon="Edit" onClick={() => setAsk('edit')} />
-                <Button label="Delete Campaign" variation="link" size="medium" icon="Delete" className="my-delete" onClick={() => setAsk('delete')} />
-              </div>
-            </>
-          )}
-
-          {tab === 'details' && editing && (
-            <form className="my-form" onSubmit={submit} noValidate>
-              {err && <p className="sf-error" role="alert">{err}</p>}
-              <label htmlFor={`${uid}-name`}>Campaign name</label>
-              <input id={`${uid}-name`} className="my-input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
-              <div className="my-two">
-                <div>
-                  <label id={`${uid}-co`}>Country</label>
-                  <div aria-labelledby={`${uid}-co`}>
-                    <Dropdown option={countryOpts} optionKey="name" selected={countryOpts.find((o) => o.code === d.country)}
-                      select={(o: { code: string }) => setD({ ...d, country: o.code })} isSearchable ariaLabel="Country" t={(x: string) => x} />
-                  </div>
-                </div>
-                <div>
-                  <label id={`${uid}-di`}>Disease</label>
-                  <div aria-labelledby={`${uid}-di`}>
-                    <Dropdown option={diseaseOpts} optionKey="name" selected={diseaseOpts.find((o) => o.code === d.disease)}
-                      select={(o: { code: DiseaseKey }) => setD({ ...d, disease: o.code })} isSearchable={false} ariaLabel="Disease" t={(x: string) => x} />
-                  </div>
-                </div>
-              </div>
-              <div className="my-two">
-                <div>
-                  <label htmlFor={`${uid}-s`}>Start date</label>
-                  <input id={`${uid}-s`} type="date" className="my-input" value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} />
-                </div>
-                <div>
-                  <label htmlFor={`${uid}-e`}>End date</label>
-                  <input id={`${uid}-e`} type="date" className="my-input" value={d.end} min={d.start} onChange={(e) => setD({ ...d, end: e.target.value })} />
-                </div>
-              </div>
-              <label htmlFor={`${uid}-p`}>Districts or regions</label>
-              <input id={`${uid}-p`} className="my-input" value={d.places} onChange={(e) => setD({ ...d, places: e.target.value })} />
-              <div className="my-form-actions">
-                <Button label="Cancel" variation="secondary" size="medium" onClick={() => { setEditing(false); setErr(''); setD({ name: c.name, country: c.country, disease: c.disease, start: c.start, end: c.end, places: c.places }); }} />
-                <Button label="Save Changes" variation="primary" size="medium" submit onClick={() => {}} />
-              </div>
-            </form>
-          )}
-
-          {tab === 'log' && (
-            <ol className="my-log">
-              {c.log.map((l, i) => (
-                <li key={i}>
-                  <span className="my-log-dot" aria-hidden="true" />
-                  <span className="my-log-what">{l.what}</span>
-                  <time dateTime={l.at}>{stamp(l.at)}</time>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </aside>
+      </main>
     </div>
+  );
+}
+
+/** Where a campaign that came from another system is changed. Prototype addresses: swap in each organisation's own console address. */
+const CONSOLE: Partial<Record<MyCampaign['platform'], (c: MyCampaign) => string>> = {
+  hcm: () => 'https://unified-demo.digit.org/workbench-ui/employee',
+  dhis2: () => 'https://play.dhis2.org',
+  commcare: (c) => `https://www.commcarehq.org/a/${encodeURIComponent(c.identifier || '')}/`,
+  reveal: () => 'https://revealprecision.com',
+};
+
+/** Studio row actions: Delete on the left, Edit on the right. Campaigns added on the calendar are edited here; campaigns from another system are edited in that system. */
+function RowActions({ c, onAsk }: { c: MyCampaign; onAsk: (mode: 'edit' | 'delete', c: MyCampaign, el: HTMLElement) => void }) {
+  const link = CONSOLE[c.platform];
+  const pf = platformOf(c.platform);
+  return (
+    <span className="dl-acts">
+      <Button variation="link" size="small" icon="Delete" label="Delete" ariaLabel={`Delete ${c.name}`} className="dl-del"
+        onClick={(e: RMouseEvent<HTMLElement>) => onAsk('delete', c, e.currentTarget)} />
+      <span className="dl-right">
+        <Button variation="secondary" size="small" icon="History" label="Change Log" ariaLabel={`Change Log for ${c.name}`} className="dl-pill"
+          onClick={() => { window.location.hash = `#/changes/${encodeURIComponent(c.id)}`; }} />
+        {link
+          ? <Button variation="secondary" size="small" icon="OpenInNew" label={`Edit in ${pf.name}`} className="dl-pill"
+              ariaLabel={`Edit ${c.name} in ${pf.name} (opens in a new tab)`}
+              onClick={() => window.open(link(c), '_blank', 'noopener')} />
+          : <Button variation="secondary" size="small" icon="Edit" label="Edit" ariaLabel={`Edit ${c.name}`} className="dl-pill"
+              onClick={(e: RMouseEvent<HTMLElement>) => onAsk('edit', c, e.currentTarget)} />}
+      </span>
+    </span>
   );
 }
 
@@ -386,7 +439,7 @@ export function ProfilePage() {
       <main className="my-main">
         <header className="pk-head cs-band">
           <h1 ref={h1} tabIndex={-1}>My Profile</h1>
-          <p>The details you gave when you joined. People see your organisation and logo next to every campaign you add. You can change the logo here.</p>
+          <p>The details you gave when you joined.</p>
         </header>
         <section className="my-profile" aria-labelledby="pf-org">
           <div className="my-avatar-wrap">
@@ -454,6 +507,11 @@ function ReasonDialog({ mode, name, onCancel, onContinue }: { mode: 'edit' | 'de
         </button>
       </div>
       <p className="rs-desc" id={`${uid}-d`}>Your answer helps people who follow <strong>{name}</strong> understand the change.</p>
+      {del && (
+        <AlertCard variant="warning" label="Before You Delete" className="rs-alert"
+          text={`${name} will be taken off the calendar, and off the calendars of people who added ${name} to theirs. People who follow ${name} get one email that says so.`} />
+      )}
+      <div className="rs-box">
       <fieldset className="rs-opts" aria-invalid={!!err || undefined} aria-describedby={err ? `${uid}-e` : undefined}>
         <legend className="ux-visually-hidden">{del ? 'Reason for deleting' : 'Reason for changing'}</legend>
         {REASONS.map((r) => (
@@ -464,12 +522,7 @@ function ReasonDialog({ mode, name, onCancel, onContinue }: { mode: 'edit' | 'de
         ))}
       </fieldset>
       {err && <p className="rs-err" id={`${uid}-e`} role="alert">{err}</p>}
-      {del && (
-        <div className="rs-note">
-          <Icon name="Warning" size={20} />
-          <p><strong>{name}</strong> will be taken off the calendar. People who follow it get one email that says so.</p>
-        </div>
-      )}
+      </div>
       <div className="rs-acts">
         <Button label="Cancel" variation="secondary" size="medium" onClick={onCancel} />
         <Button label={del ? 'Delete Campaign' : 'Continue'} variation="primary" size="medium" onClick={go} />

@@ -4,7 +4,7 @@ import { SetupFlow } from './setup/SetupFlow';
 import { ErrorToastHost } from './ui/ErrorToast';
 import { ViewMode } from './view/ViewMode';
 import { Planner } from './view/Planner';
-import { MyCampaigns, ProfilePage } from './view/MyCampaigns';
+import { ChangeLogPage, MyCampaigns, ProfilePage } from './view/MyCampaigns';
 import { AppShell, CalHome } from './view/AppShell';
 import { Connect } from './setup/Connect';
 import { syncMine } from './view/data';
@@ -13,8 +13,8 @@ import { syncMine } from './view/data';
  * Two entry points:
  *  - #/view: the view-only calendar on DIGIT components (map + planner; #/view/country/XXX per country)
  *  - #/view-old: the earlier calendar (Day/Week/Month/Year/Timeline + globe)
- *  - anything else: the start flow (welcome, sign up or log in, language, the
- *    questions), which stops on "Your account is created"
+ *  - #/login: sign in with Google, then language and a few questions (first time only)
+ *  - anything else: the public calendar (#/view)
  */
 const route = () => {
   const h = window.location.hash;
@@ -25,7 +25,10 @@ const route = () => {
   if (h.startsWith('#/my')) return 'my';
   if (h.startsWith('#/home')) return 'home';
   if (h.startsWith('#/profile')) return 'profile';
-  return 'start';
+  if (h.startsWith('#/changes')) return 'changes';
+  // Any other address, including the old start screen, opens the public calendar.
+  if (!h.startsWith('#/view')) window.history.replaceState(null, '', '#/view');
+  return 'view';
 };
 
 function AddPage() {
@@ -39,7 +42,7 @@ export default function App() {
   useEffect(() => {
     // Signed in, Back from the console must not land on the public globe or the sign-in screens.
     // Links to the public calendar mark the way out first (see AppShell), so only Back is caught.
-    const SHELL = ['home', 'my', 'add', 'profile'];
+    const SHELL = ['home', 'my', 'add', 'profile', 'changes'];
     const on = () => {
       syncMine();
       const next = route();
@@ -62,6 +65,7 @@ export default function App() {
   // Signed in: the console shell with the side nav
   if (view === 'home') return <AppShell page="home"><CalHome /></AppShell>;
   if (view === 'my') return <AppShell page="my"><MyCampaigns /></AppShell>;
+  if (view === 'changes') return <AppShell page="changes"><ChangeLogPage key={window.location.hash} /></AppShell>;
   if (view === 'profile') return <AppShell page="profile"><ProfilePage /></AppShell>;
   if (view === 'add')
     return (
@@ -73,15 +77,10 @@ export default function App() {
   if (view === 'login')
     return (
       <>
-        <SetupFlow key="login" start="google" onDone={() => {}} />
+        <SetupFlow key="login" />
         <ErrorToastHost />
       </>
     );
 
-  return (
-    <>
-      <SetupFlow onDone={() => {}} />
-      <ErrorToastHost />
-    </>
-  );
+  return <Planner />;
 }

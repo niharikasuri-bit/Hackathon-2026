@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { Button, Dropdown } from '@egovernments/digit-ui-components';
 import { Icon } from '../components/Icon';
 import { LOGO } from '../logo';
@@ -18,7 +18,7 @@ import './shell.css';
  * Home is the landing page: a greeting, updates on the campaigns they follow, then the calendar.
  */
 
-export type ShellPage = 'home' | 'my' | 'add' | 'profile';
+export type ShellPage = 'home' | 'my' | 'add' | 'profile' | 'changes';
 const NAV: { id: ShellPage; label: string; icon: string; href: string }[] = [
   { id: 'home', label: 'Home', icon: 'Home', href: '#/home' },
   { id: 'my', label: 'My Campaigns', icon: 'CalendarToday', href: '#/my' },
@@ -30,6 +30,8 @@ const initials = (s: string) =>
 
 export function AppShell({ page, children }: { page: ShellPage; children: ReactNode }) {
   const [profile, setProfile] = useState(() => loadMy().profile);
+  // A new page always starts at the top-left, never shifted sideways.
+  useEffect(() => { window.scrollTo(0, 0); }, [page]);
   useEffect(() => {
     const on = () => setProfile(loadMy().profile);
     window.addEventListener('hcc-my-change', on);
@@ -41,9 +43,9 @@ export function AppShell({ page, children }: { page: ShellPage; children: ReactN
     <div className="sh cs" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a[href^="#/view"]')) sessionStorage.setItem('hcc-leave', '1'); }}>
       <a className="sh-skip" href="#main">Skip to main content</a>
       <header className="sh-top">
-        <div className="sh-org">
-          <img className="sh-digit" src={LOGO} alt="DIGIT" width={528} height={124} />
-        </div>
+        <a className="sh-org cs-digit-link" href="#/view" aria-label="DIGIT: open the public calendar">
+          <img className="sh-digit" src={LOGO} alt="" width={528} height={124} />
+        </a>
         <div className="sh-top-end cs-top-end">
           <a className="cs-bell" href="#/home" aria-label={unread ? `${unread} new updates on campaigns you follow` : 'Updates on campaigns you follow'}
             onClick={() => window.setTimeout(() => document.getElementById('cs-updates')?.focus(), 50)}>
@@ -66,7 +68,7 @@ export function AppShell({ page, children }: { page: ShellPage; children: ReactN
           <ul>
             {NAV.map((n) => (
               <li key={n.id}>
-                <a className="sh-nav-item" href={n.href} data-label={n.label} aria-current={page === n.id ? 'page' : undefined}>
+                <a className="sh-nav-item" href={n.href} data-label={n.label} aria-current={page === n.id || ((page === 'changes' || page === 'add') && n.id === 'my') ? 'page' : undefined}>
                   <Icon name={n.icon} size={20} />
                   <span className="sh-nav-label">{n.label}</span>
                 </a>
@@ -112,10 +114,6 @@ function updatesFor(): Update[] {
     const c = upcoming[1];
     out.push({ id: 'u2', kind: 'changed', c, when: 'Yesterday', unread: true, text: `${by(c)} changed the dates of ${kindOf(c)} in ${where(c)}. It now runs ${range(c)}.` });
   }
-  if (upcoming[2]) {
-    const c = upcoming[2];
-    out.push({ id: 'u3', kind: 'new', c, when: '2 days ago', unread: false, text: `${by(c)} added ${kindOf(c)} in ${where(c)}, ${range(c)}.` });
-  }
   if (ended[0]) {
     const c = ended[0];
     out.push({ id: 'u4', kind: 'done', c, when: '4 days ago', unread: false, text: `${kindOf(c)} in ${where(c)} by ${by(c)} has finished.` });
@@ -156,8 +154,8 @@ function clashesIn(country: string, today: number): Clash[] {
 
 /* ---------------- campaign card ---------------- */
 
-function CampCard({ href, disease, title, where, start, end, today, sub }: {
-  href: string; disease: DiseaseKey; title: string; where: string; start: number; end: number; today: number; sub: string;
+function CampCard({ href, disease, title, where, start, end, today, sub, logo }: {
+  href: string; disease: DiseaseKey; title: string; where: string; start: number; end: number; today: number; sub: string; logo?: string;
 }) {
   const d = diseaseOf(disease);
   const status = end < today ? 'Finished' : start <= today ? 'Running now' : start - today <= 14 ? `Starts in ${start - today} ${start - today === 1 ? 'day' : 'days'}` : start - today <= 60 ? `Starts in ${Math.round((start - today) / 7)} weeks` : `Starts in ${Math.round((start - today) / 30)} months`;
@@ -171,7 +169,7 @@ function CampCard({ href, disease, title, where, start, end, today, sub }: {
         <strong>{title}</strong>
         <span><Icon name="LocationOn" size={16} />{where}</span>
         <span><Icon name="CalendarToday" size={16} />{fmtRange(start, end)}</span>
-        <span className="hw-camp-sub">{sub}</span>
+        <span className="hw-camp-sub">{logo && <img className="hw-camp-logo" src={logo} alt="" />}{sub}</span>
       </span>
     </a>
   );
@@ -188,13 +186,25 @@ export function CalHome() {
   const unread = updates.filter((u) => u.unread).length;
   const mine = my.campaigns;
   const today = useMemo(() => todayDay(), []);
-  // Where you work: the countries of your campaigns. With none yet, campaigns everywhere.
-  const myCountries = [...new Set(mine.map((c) => c.country))];
-  const names = myCountries.map((k) => countryOf(k).name);
-  const whereName = names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  // An organisation works in one country: the one in its profile, or else the country of its first campaign.
+  const homeC = my.profile.country || mine[0]?.country || '';
+  const myCountries = homeC ? [homeC] : [];
   const comingAll = CAMPAIGNS.filter((c) => c.partner !== 'mine' && span(c).end >= today && span(c).start <= today + 90 && (!myCountries.length || myCountries.includes(c.country)))
     .sort((a, b) => span(a).start - span(b).start);
     // Chances to work together: other organisations' campaigns on the same days as one of yours, in the same country.
+  const pickC = homeC;
+  const shownOther = comingAll;
+  const jump = (id: string) => (e: MouseEvent) => {
+    e.preventDefault();
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+    el.classList.remove('is-flash');
+    void el.offsetWidth;
+    el.classList.add('is-flash');
+    window.setTimeout(() => el.classList.remove('is-flash'), 1800);
+  };
   const together = useMemo(
     () => myCountries.flatMap((k) => clashesIn(k, today)).filter((x) => x.mine)
       .map((x) => (x.a.partner === 'mine' ? x : { ...x, a: x.b, b: x.a }))
@@ -237,30 +247,43 @@ export function CalHome() {
         <h2 id={`${uid}-ov`} className="ux-visually-hidden">Overview</h2>
         <ul>
           <li className="is-orange">
-            <span className="hw-m-l">My campaigns</span>
-            <strong>{mine.length}</strong>
-            <span className="hw-m-t"><Icon name="CalendarToday" size={16} />{plural(mine.filter((c) => toDay(c.start) <= today && toDay(c.end) >= today).length, 'running now', 'running now')}, {mine.filter((c) => toDay(c.start) > today).length} not started yet</span>
+            <a href="#hw-mine" onClick={jump('hw-mine')}>
+              <span className="hw-m-l">My campaigns</span>
+              <strong>{mine.length}</strong>
+              <span className="hw-m-t"><Icon name="CalendarToday" size={16} />{(() => {
+                const on = mine.filter((c) => toDay(c.start) <= today && toDay(c.end) >= today).length;
+                const planned = mine.filter((c) => toDay(c.start) > today).length;
+                const parts = [on ? `${on} ongoing` : '', planned ? `${planned} planned` : ''].filter(Boolean);
+                return parts.length ? parts.join(', ') : mine.length ? 'All finished' : 'None added yet';
+              })()}</span>
+            </a>
           </li>
           
           <li className="is-green">
-            <span className="hw-m-l">Same days as yours</span>
-            <strong>{together.length}</strong>
-            <span className={`hw-m-t${together.length ? ' is-green' : ''}`}><Icon name="AccountTree" size={16} />{together.length ? 'Chances to deliver together' : 'None right now'}</span>
+            <a href="#hw-same" onClick={jump('hw-same')}>
+              <span className="hw-m-l">Same days as yours</span>
+              <strong>{together.length}</strong>
+              <span className={`hw-m-t${together.length ? ' is-green' : ''}`}><Icon name="AccountTree" size={16} />{together.length ? 'Chances to deliver together' : 'None right now'}</span>
+            </a>
           </li>
           <li className="is-purple">
-            <span className="hw-m-l">New updates</span>
-            <strong>{unread}</strong>
-            <span className="hw-m-t"><Icon name="NotificationsNone" size={16} />On {plural(updates.length, 'campaign')} you follow</span>
+            <a href="#cs-updates" onClick={jump('cs-updates')}>
+              <span className="hw-m-l">New updates</span>
+              <strong>{unread}</strong>
+              <span className="hw-m-t"><Icon name="NotificationsNone" size={16} />On {plural(updates.length, 'campaign')} you follow</span>
+            </a>
           </li>
           <li className="is-blue">
-            <span className="hw-m-l">Other campaigns, next 3 months</span>
-            <strong>{comingAll.length}</strong>
-            <span className="hw-m-t"><Icon name="Schedule" size={16} />{whereName ? `In ${whereName}` : 'In all countries'}</span>
+            <a href="#hw-other" onClick={jump('hw-other')}>
+              <span className="hw-m-l">Other campaigns, next 3 months</span>
+              <strong>{comingAll.length}</strong>
+              <span className="hw-m-t"><Icon name="Schedule" size={16} />{homeC ? `In ${countryOf(homeC).name}` : 'In all countries'}</span>
+            </a>
           </li>
         </ul>
       </section>
 
-      <section className="hw-sec hw-box" aria-labelledby={`${uid}-m`}>
+      <section className="hw-sec hw-box" id="hw-mine" tabIndex={-1} aria-labelledby={`${uid}-m`}>
         <div className="hw-sec-head">
           <div>
             <h2 id={`${uid}-m`}>My campaigns</h2>
@@ -287,12 +310,11 @@ export function CalHome() {
 
       <div className="hw-grid">
 
-        <section className="hw-card" aria-labelledby={`${uid}-tw`}>
+        <section className="hw-card" id="hw-same" tabIndex={-1} aria-labelledby={`${uid}-tw`}>
           <header className="hw-card-head">
             <span className="hw-ic is-green" aria-hidden="true"><Icon name="AccountTree" size={20} /></span>
             <div>
               <h2 id={`${uid}-tw`}>Campaigns on the same days as yours</h2>
-              <p>Talk to these organisations about delivering together.</p>
             </div>
           </header>
           <div className="hw-body">
@@ -324,13 +346,12 @@ export function CalHome() {
 
         <section className="hw-card" id="cs-updates" tabIndex={-1} aria-labelledby={`${uid}-u`}>
           <header className="hw-card-head">
-            <span className="hw-ic is-blue" aria-hidden="true"><Icon name="NotificationsNone" size={20} /></span>
+            <span className="hw-ic is-purple" aria-hidden="true"><Icon name="NotificationsNone" size={20} /></span>
             <div>
               <h2 id={`${uid}-u`}>
                 Updates on campaigns you follow
                 {unread > 0 && <span className="cs-new">{unread} new</span>}
               </h2>
-              <p>We also email these to you.</p>
             </div>
           </header>
           <div className="hw-body">
@@ -351,7 +372,8 @@ export function CalHome() {
           </div>
           {unread > 0 && (
             <footer className="hw-foot">
-              <button type="button" onClick={() => setUpdates(updates.map((u) => ({ ...u, unread: false })))}>Mark All as Read</button>
+              <Button variation="secondary" size="medium" label="Mark All as Read"
+                onClick={() => { setUpdates(updates.map((u) => ({ ...u, unread: false }))); requestAnimationFrame(() => document.getElementById('cs-updates')?.focus()); }} />
             </footer>
           )}
         </section>
@@ -359,24 +381,24 @@ export function CalHome() {
       </div>
 
 
-      <section className="hw-sec hw-box" aria-labelledby={`${uid}-up`}>
+      <section className="hw-sec hw-box" id="hw-other" tabIndex={-1} aria-labelledby={`${uid}-up`}>
         <div className="hw-sec-head">
           <div>
-            <h2 id={`${uid}-up`}>Other organisations’ campaigns {whereName ? `in ${whereName}` : 'on the calendar'}</h2>
-            <p>{whereName ? `Running now or starting in the next 3 months, in the countries where your campaigns are.` : 'Running now or starting in the next 3 months.'}</p>
+            <h2 id={`${uid}-up`}>Other organisations’ campaigns {pickC ? `in ${countryOf(pickC).name}` : 'on the calendar'}</h2>
+            <p>Running now or starting in the next 3 months.</p>
           </div>
-          <a className="hw-all" href={myCountries.length === 1 ? `#/view/country/${myCountries[0]}` : '#/view'}>
-            See All Campaigns<Icon name="ChevronRight" size={18} />
-          </a>
+          <Button variation="secondary" size="medium" icon="ChevronRight" isSuffix label="See All Campaigns" className="hw-all-btn"
+            ariaLabel={pickC ? `See all campaigns in ${countryOf(pickC).name}` : 'See all campaigns'}
+            onClick={() => { sessionStorage.setItem('hcc-leave', '1'); window.location.hash = pickC ? `#/view/country/${pickC}` : '#/view'; }} />
         </div>
-        {comingAll.length ? (
+        {shownOther.length ? (
           <ul className="hw-cards">
-            {comingAll.slice(0, 8).map((c) => {
+            {shownOther.slice(0, 8).map((c) => {
               const sp = span(c);
               return (
                 <li key={c.id}>
                   <CampCard href={`#/view/country/${c.country}`} disease={c.disease} title={kindOf(c)} where={countryOf(c.country).name}
-                    start={sp.start} end={sp.end} today={today} sub={orgName(c)} />
+                    start={sp.start} end={sp.end} today={today} sub={orgName(c)} logo={partnerOf(c.partner)?.logo} />
                 </li>
               );
             })}
