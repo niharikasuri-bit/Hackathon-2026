@@ -18,6 +18,9 @@ export type Answers = {
   logo: string;
   colour: string;
   invites: string;
+  /** DIGIT Campaign Calendar: what kind of organisation, and what they will use the calendar for. */
+  orgType: string;
+  uses: string[];
   /** The chosen first part of the account link; empty means made from the account name. */
   link: string;
 };
@@ -32,8 +35,26 @@ export const EMPTY_ANSWERS: Answers = {
   logo: '',
   colour: '',
   invites: '',
+  orgType: '',
+  uses: [],
   link: '',
 };
+
+export const ORG_TYPES = [
+  'NGO',
+  'Ministry of health or government',
+  'UN agency',
+  'Donor or foundation',
+  'Research or academic',
+  'Other',
+];
+
+export const USE_OPTIONS = [
+  { value: 'add', label: 'Add campaign to DIGIT Campaign Calendar' },
+  { value: 'follow', label: 'Get updates on upcoming campaigns' },
+  { value: 'see', label: 'See campaigns in my countries' },
+  { value: 'plan', label: 'Plan my campaign dates' },
+];
 
 /**
  * What a work Google or Microsoft account would hand back. This is a

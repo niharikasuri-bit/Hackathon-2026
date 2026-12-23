@@ -14,11 +14,13 @@ import { Backdrop } from './Backdrop';
 import { GROUPS, Questions } from './Questions';
 import { Building } from './Building';
 import { Language } from './Language';
+import { Connect } from './Connect';
+import { loadMy, saveMy } from './myStore';
 import '../styles/setup.css';
 import { LOGO } from '../logo';
 
-type Props = { onDone: (a: Answers) => void };
-type Stage = 'blank' | 'welcome' | 'signup' | 'login' | 'language' | 'questions' | 'building';
+type Props = { onDone: (a: Answers) => void; start?: 'google' | 'connect' };
+type Stage = 'blank' | 'google' | 'connect' | 'welcome' | 'signup' | 'login' | 'language' | 'questions' | 'building';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,8 +29,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Welcome → sign up (email, then a password; or a work account) → choose a
  * language → a few questions → "Setting up your account" → Home. Log in is one click away from sign-up.
  */
-export function SetupFlow({ onDone }: Props) {
-  const [stage, setStage] = useState<Stage>('blank');
+export function SetupFlow({ onDone, start }: Props) {
+  const [stage, setStage] = useState<Stage>(start === 'google' ? 'google' : start === 'connect' ? 'connect' : 'blank');
   const [q, setQ] = useState(0);
   const [a, setA] = useState<Answers>(EMPTY_ANSWERS);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -54,10 +56,36 @@ export function SetupFlow({ onDone }: Props) {
         a={a}
         headingRef={headingRef}
         update={update}
-        onBack={() => setStage('signup')}
+        onBack={() => setStage(start === 'google' ? 'google' : 'signup')}
+        step={start === 'google' ? { n: 1, total: GROUPS.length + 1 } : undefined}
         onNext={() => {
           setQ(0);
           setStage('questions');
+        }}
+      />
+    );
+
+  if (stage === 'connect')
+    return (
+      <Connect
+        headingRef={headingRef}
+        onBack={() => {
+          if (start === 'connect') window.history.back();
+          else setStage('questions');
+        }}
+      />
+    );
+
+  if (stage === 'google')
+    return (
+      <GoogleChooser
+        headingRef={headingRef}
+        onBack={() => {
+          window.location.hash = '#/view';
+        }}
+        onPick={() => {
+          update({ via: 'google', email: DEMO_ACCOUNT.email, name: DEMO_ACCOUNT.name });
+          setStage('language');
         }}
       />
     );
@@ -126,6 +154,7 @@ export function SetupFlow({ onDone }: Props) {
     <Questions
       a={a}
       q={q}
+      before={start === 'google' ? 1 : 0}
       headingRef={headingRef}
       update={update}
       onBack={() => (q === 0 ? setStage('language') : setQ(q - 1))}
@@ -133,7 +162,14 @@ export function SetupFlow({ onDone }: Props) {
         if (q < GROUPS.length - 1) setQ(q + 1);
         else {
           if (patch) update(patch);
-          setStage('building');
+          // DIGIT Campaign Calendar: no account to set up, so finishing goes back to the calendar.
+          if (start === 'google') {
+            const my = loadMy();
+            const done = patch ? { ...a, ...patch } : a;
+            saveMy({ ...my, profile: { name: done.name, org: done.org, orgType: done.orgType, logo: done.logo } });
+            window.location.hash = '#/add';
+          }
+          else setStage('building');
         }
       }}
     />
@@ -141,6 +177,46 @@ export function SetupFlow({ onDone }: Props) {
 }
 
 /* ---------------------------------------------------------------- */
+
+/**
+ * Signing in with Google, as a stand-in: the account Google would hand back,
+ * to pick with one click. No password is asked here.
+ */
+function GoogleChooser({
+  headingRef,
+  onBack,
+  onPick,
+}: {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onBack: () => void;
+  onPick: () => void;
+}) {
+  return (
+    <AuthFrame back={onBack} foot="This is a prototype. Nothing is sent to Google.">
+      <div className="gsi-head">
+        <span className="gsi-mark" aria-hidden="true">
+          <GoogleMark />
+        </span>
+        <h1 ref={headingRef} tabIndex={-1}>
+          Sign in with Google
+        </h1>
+        <p className="gsi-sub">Choose an account to continue to DIGIT Campaign Calendar.</p>
+      </div>
+      <div className="gsi-account" aria-label={`Google account: ${DEMO_ACCOUNT.name}, ${DEMO_ACCOUNT.email}`} role="group">
+        <span className="gsi-avatar" aria-hidden="true">
+          {DEMO_ACCOUNT.name.charAt(0)}
+        </span>
+        <span className="gsi-who">
+          <strong>{DEMO_ACCOUNT.name}</strong>
+          <span>{DEMO_ACCOUNT.email}</span>
+        </span>
+      </div>
+      <div className="sf-full gsi-cta">
+        <Button variation="primary" label={`Continue as ${DEMO_ACCOUNT.name.split(' ')[0]}`} onClick={onPick} />
+      </div>
+    </AuthFrame>
+  );
+}
 
 /** The frame shared by sign-up and log-in: brand light behind one card, with an optional Back above it. */
 function AuthFrame({

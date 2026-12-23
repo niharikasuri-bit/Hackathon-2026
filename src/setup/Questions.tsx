@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode, RefObject } from 'react';
-import { Button, TextInput } from '@egovernments/digit-ui-components';
+import { Button, Dropdown, TextInput } from '@egovernments/digit-ui-components';
 import { Icon } from '../components/Icon';
 import { BRAND_COLOURS, PRODUCTS, type Product } from '../lib/model';
-import { PRODUCT_OPTIONS, type Answers } from './steps';
+import { ORG_TYPES, PRODUCT_OPTIONS, USE_OPTIONS, type Answers } from './steps';
 import { Backdrop } from './Backdrop';
 import { AccountLink } from './AccountLink';
 import { DOMAIN, accountSub, checkSub } from './link';
@@ -17,14 +17,14 @@ import { LOGO } from '../logo';
  * adds a teammate). The right panel holds the form.
  */
 
-type GroupKey = 'about' | 'account' | 'products' | 'look' | 'team';
+type GroupKey = 'org' | 'logo' | 'uses' | 'about' | 'account' | 'products' | 'look' | 'team';
 
+/** DIGIT Campaign Calendar asks: your name (filled in from Google), the organisation (name and type), its logo (optional), then what the calendar is for. */
 export const GROUPS: { key: GroupKey; optional?: boolean }[] = [
   { key: 'about' },
-  { key: 'account' },
-  { key: 'products' },
-  { key: 'look', optional: true },
-  { key: 'team', optional: true },
+  { key: 'org' },
+  { key: 'logo', optional: true },
+  { key: 'uses' },
 ];
 
 const ORANGE = '#C84C0E';
@@ -60,7 +60,7 @@ function AboutArt({ a }: { a: Answers }) {
           {name.length > 13 ? `${name.slice(0, 12)}…` : name}
         </text>
         <text x={60} y={54} fontSize={9} fill="#787878">
-          Account admin
+          Campaign team
         </text>
         <rect x={16} y={70} width={118} height={6} rx={3} fill={GREY} />
       </g>
@@ -210,6 +210,81 @@ function LookArt({ a }: { a: Answers }) {
   );
 }
 
+/** The logo dropping into place on a campaign card, as people will see it on the calendar. */
+function LogoArt({ a }: { a: Answers }) {
+  const org = a.org.trim() || 'Your organisation';
+  return (
+    <svg viewBox="0 0 360 360" className="qz-art" aria-hidden="true" fontFamily="Roboto, sans-serif">
+      <circle cx={180} cy={190} r={150} fill={GREY_2} />
+      {/* the picture being added */}
+      <g transform="translate(46 70)">
+        <rect width={92} height={92} rx={14} fill="#FFFFFF" stroke={a.logo ? ORANGE : DEVICE} strokeWidth={2.4} strokeDasharray={a.logo ? '0' : '7 6'} />
+        {a.logo ? (
+          <image href={a.logo} x={10} y={10} width={72} height={72} preserveAspectRatio="xMidYMid meet" />
+        ) : (
+          <>
+            <path d="M46 62V34M34 46l12-12 12 12" stroke={ORANGE} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M28 70h36" stroke={GREY} strokeWidth={4} strokeLinecap="round" />
+          </>
+        )}
+      </g>
+      <path d="M144 116 C 190 116, 196 150, 214 172" stroke={ORANGE} strokeWidth={2.4} fill="none" strokeDasharray="5 6" strokeLinecap="round" />
+      <path d="M206 168l8 5 1-9" stroke={ORANGE} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      {/* a campaign card on the calendar, with the logo on it */}
+      <g transform="translate(120 186)">
+        <rect width={200} height={92} rx={10} fill="#FFFFFF" stroke={DEVICE} strokeWidth={2.4} />
+        <rect x={0} y={0} width={8} height={92} rx={4} fill="#1D6FB8" />
+        <text x={22} y={30} fontSize={13} fontWeight={700} fill={TEAL}>Polio vaccination</text>
+        <text x={22} y={50} fontSize={10.5} fill="#505A5F">{org.length > 24 ? `${org.slice(0, 23)}…` : org}</text>
+        <rect x={22} y={64} width={96} height={8} rx={4} fill={GREY} />
+        <rect x={146} y={18} width={40} height={40} rx={8} fill={a.logo ? '#FFFFFF' : ORANGE_BG} stroke={GREY} />
+        {a.logo ? (
+          <image href={a.logo} x={150} y={22} width={32} height={32} preserveAspectRatio="xMidYMid meet" />
+        ) : (
+          <text x={166} y={43} textAnchor="middle" fontSize={15} fontWeight={700} fill={ORANGE}>{org.charAt(0).toUpperCase()}</text>
+        )}
+      </g>
+      <Ground />
+    </svg>
+  );
+}
+
+/** The calendar with what they want to do around it; each choice lights up. */
+function UsesArt({ a }: { a: Answers }) {
+  const spots: { k: string; x: number; y: number }[] = [
+    { k: 'add', x: 70, y: 96 },
+    { k: 'follow', x: 290, y: 96 },
+    { k: 'see', x: 70, y: 250 },
+    { k: 'plan', x: 290, y: 250 },
+  ];
+  return (
+    <svg viewBox="0 0 360 360" className="qz-art" aria-hidden="true" fontFamily="Roboto, sans-serif">
+      <circle cx={180} cy={190} r={150} fill={GREY_2} />
+      <g transform="translate(115 110)">
+        <rect width={130} height={130} rx={12} fill="#FFFFFF" stroke={DEVICE} strokeWidth={2.4} />
+        <rect width={130} height={30} rx={12} fill={ORANGE} />
+        <rect y={18} width={130} height={12} fill={ORANGE} />
+        {[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => (
+          <rect key={`${r}${c}`} x={14 + c * 27} y={44 + r * 27} width={20} height={18} rx={3} fill={r === 1 && c === 1 ? ORANGE : GREY} />
+        )))}
+      </g>
+      {spots.map((s) => {
+        const on = a.uses.includes(s.k);
+        return (
+          <g key={s.k} className="qz-svc">
+            <path d={`M${s.x} ${s.y} L${s.x < 180 ? 115 : 245} ${s.y < 180 ? 140 : 210}`} stroke={on ? ORANGE : GREY} strokeWidth={2} strokeDasharray={on ? '0' : '5 5'} />
+            <circle cx={s.x} cy={s.y} r={28} fill={on ? ORANGE : '#FFFFFF'} stroke={on ? ORANGE : GREY} strokeWidth={2} />
+            <g transform={`translate(${s.x - 14} ${s.y - 14}) scale(1.17)`} fill="none" stroke={on ? '#FFFFFF' : '#9A9A9A'} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              {USE_ICON[s.k]}
+            </g>
+          </g>
+        );
+      })}
+      <Ground />
+    </svg>
+  );
+}
+
 /** The team: one more person appears for each address added. */
 function TeamArt({ a }: { a: Answers }) {
   const count = splitEmails(a.invites).filter((x) => !badEmails(x).length).length;
@@ -239,6 +314,34 @@ function TeamArt({ a }: { a: Answers }) {
     </svg>
   );
 }
+
+/** One plain line icon per calendar use, drawn on a 24px grid. */
+const USE_ICON: Record<string, ReactNode> = {
+  add: (
+    <>
+      <rect x={3.5} y={5} width={17} height={15} rx={2} />
+      <path d="M3.5 9.5h17M8 3v4M16 3v4M12 12.5v5M9.5 15h5" />
+    </>
+  ),
+  follow: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
+  see: (
+    <>
+      <path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" />
+      <circle cx={12} cy={10} r={2.4} />
+    </>
+  ),
+  plan: (
+    <>
+      <rect x={3.5} y={5} width={17} height={15} rx={2} />
+      <path d="M3.5 9.5h17M8 3v4M16 3v4M8.5 14.5l2.5 2.5 4.5-4.5" />
+    </>
+  ),
+};
 
 /** Capitalises the first letter as people type, so "amina" becomes "Amina". */
 const capFirst = (v: string) => v.replace(/^\s*\S/, (c) => c.toUpperCase());
@@ -404,7 +507,10 @@ export function Questions({
   update,
   onBack,
   onNext,
+  before = 0,
 }: {
+  /** Steps shown before these questions in the same wizard (the language step). */
+  before?: number;
   a: Answers;
   q: number;
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -424,6 +530,19 @@ export function Questions({
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
+    if (group.key === 'org') {
+      const next = {
+        org: a.org.trim() ? '' : 'Enter your organisation name',
+        orgType: a.orgType ? '' : 'Choose the type of organisation',
+      };
+      setErrors(next);
+      if (next.org) return orgRef.current?.focus();
+      if (next.orgType) return requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${CSS.escape(`${uid}-t0`)} input`)?.focus());
+    }
+    if (group.key === 'uses' && !a.uses.length) {
+      setErrors({ uses: 'Choose at least one' });
+      return requestAnimationFrame(() => document.getElementById(`${uid}-u0`)?.focus());
+    }
     if (group.key === 'about' && !a.name.trim()) {
       setErrors({ name: 'Enter your name' });
       return nameRef.current?.focus();
@@ -469,7 +588,13 @@ export function Questions({
   };
 
   const copy: Record<GroupKey, { title: string; lead: ReactNode }> = {
-    about: { title: 'What should we call you?', lead: 'This is the name your team will see on your profile.' },
+    org: {
+      title: 'Tell us about your organisation',
+      lead: 'People on the calendar see your organisation name next to your campaigns.',
+    },
+    logo: { title: 'Add your logo', lead: 'Help people recognise your campaigns at a glance.' },
+    uses: { title: 'What do you want to use DIGIT Campaign Calendar for?', lead: 'Choose all that apply.' },
+    about: { title: 'What should we call you?', lead: 'We filled this in from your Google account. Change it if you like.' },
     account: {
       title: 'What’s your account called?',
       lead: 'Give your account a name, and choose the link your team uses to sign in.',
@@ -487,6 +612,9 @@ export function Questions({
   };
 
   const art: Record<GroupKey, ReactNode> = {
+    org: <LookArt a={a} />,
+    logo: <LogoArt a={a} />,
+    uses: <UsesArt a={a} />,
     about: <AboutArt a={a} />,
     account: <AccountArt a={a} />,
     products: <ProductsArt a={a} />,
@@ -495,7 +623,7 @@ export function Questions({
   };
 
   const primary =
-    group.key === 'team' ? (a.invites.trim() ? 'Send Invites and Finish' : 'Finish') : 'Continue';
+    group.key === 'about' || group.key === 'org' || group.key === 'logo' ? 'Continue' : group.key === 'uses' ? 'Finish' : group.key === 'team' ? (a.invites.trim() ? 'Send Invites and Finish' : 'Finish') : 'Continue';
 
   return (
     <div className="sf su qz">
@@ -517,16 +645,20 @@ export function Questions({
                 <Icon name="ArrowBack" size={18} />
                 Back
               </button>
-              <span className="qz-count">
-                Step {q + 1} of {GROUPS.length}
-                {group.optional && ' · Optional'}
-              </span>
+              {GROUPS.length + before > 1 && (
+                <span className="qz-count">
+                  Step {q + 1 + before} of {GROUPS.length + before}
+                  {group.optional && ' · Optional'}
+                </span>
+              )}
             </div>
-            <div className="qz-bar" aria-hidden="true">
-              {GROUPS.map((g, i) => (
-                <span key={g.key} className={i <= q ? 'is-on' : undefined} />
-              ))}
-            </div>
+            {GROUPS.length + before > 1 && (
+              <div className="qz-bar" aria-hidden="true">
+                {Array.from({ length: GROUPS.length + before }, (_, i) => (
+                  <span key={i} className={i <= q + before ? 'is-on' : undefined} />
+                ))}
+              </div>
+            )}
             </div>
 
             <h1 ref={headingRef} tabIndex={-1}>
@@ -535,6 +667,128 @@ export function Questions({
             <p className="qz-lead">{copy[group.key].lead}</p>
 
             <form onSubmit={submit} noValidate className="qz-fields">
+              {group.key === 'org' && (
+                <>
+                  <TextField
+                    id={`${uid}-org`}
+                    label="Organisation name"
+                    value={a.org}
+                    error={errors.org ?? ''}
+                    inputRef={orgRef}
+                    onChange={(v) => {
+                      update({ org: capFirst(v) });
+                      setErrors((x) => ({ ...x, org: '' }));
+                    }}
+                  />
+
+                  <div className={`su-field qz-field${errors.orgType ? ' has-error' : ''}`}>
+                    <label id={`${uid}-type-l`}>Type of organisation</label>
+                    <div id={`${uid}-t0`} aria-labelledby={`${uid}-type-l`} className="qz-type">
+                      <Dropdown
+                        option={ORG_TYPES.map((t) => ({ code: t, name: t }))}
+                        optionKey="name"
+                        selected={a.orgType ? { code: a.orgType, name: a.orgType } : undefined}
+                        select={(o: { code: string }) => {
+                          update({ orgType: o.code });
+                          setErrors((x) => ({ ...x, orgType: '' }));
+                        }}
+                        placeholder="Choose a type"
+                        isSearchable={false}
+                        ariaLabel="Type of organisation"
+                        t={(x: string) => x}
+                      />
+                    </div>
+                    {errors.orgType && <ErrorText id={`${uid}-terr`}>{errors.orgType}</ErrorText>}
+                  </div>
+
+                </>
+              )}
+
+              {group.key === 'logo' && (
+                <>
+                  <div
+                    className={`qz-logo${over ? ' is-over' : ''}${logoError ? ' has-error' : ''}`}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setOver(true);
+                    }}
+                    onDragLeave={() => setOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setOver(false);
+                      takeLogo(e.dataTransfer.files[0]);
+                    }}
+                  >
+                    <span className="sf-label" id={`${uid}-logo`}>
+                      Logo
+                    </span>
+                    <div className="qz-logo-row">
+                      <span className="qz-logo-box" aria-hidden="true">
+                        {a.logo ? <img src={a.logo} alt="" /> : <Icon name="CloudUpload" size={22} />}
+                      </span>
+                      <label className="qz-upload">
+                        <input
+                          type="file"
+                          accept="image/png,image/svg+xml,image/jpeg"
+                          aria-labelledby={`${uid}-logo`}
+                          aria-describedby={`${uid}-logo-help${logoError ? ` ${uid}-logo-err` : ''}`}
+                          onChange={(e) => takeLogo(e.target.files?.[0])}
+                        />
+                        {a.logo ? 'Replace logo' : 'Upload logo'}
+                      </label>
+                      {a.logo && (
+                        <button type="button" className="sf-link qz-remove" onClick={() => update({ logo: '' })}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    {logoError && <ErrorText id={`${uid}-logo-err`}>{logoError}</ErrorText>}
+                    <p className="qz-help" id={`${uid}-logo-help`}>
+                      Supported file types: PNG, SVG, JPG
+                    </p>
+                  </div>
+
+                </>
+              )}
+
+              {group.key === 'uses' && (
+                  <fieldset className={`qz-group${errors.uses ? ' has-error' : ''}`}>
+                    <legend className="ux-visually-hidden">What do you want to use DIGIT Campaign Calendar for?</legend>
+                    {errors.uses && <ErrorText id={`${uid}-uerr`}>{errors.uses}</ErrorText>}
+                    <div className="qz-tile-row qz-use-row">
+                      {USE_OPTIONS.map((o, n) => {
+                        const on = a.uses.includes(o.value);
+                        return (
+                          <label key={o.value} className={`qz-tile${on ? ' is-on' : ''}`}>
+                            <input
+                              id={`${uid}-u${n}`}
+                              type="checkbox"
+                              value={o.value}
+                              checked={on}
+                              aria-describedby={errors.uses ? `${uid}-uerr` : undefined}
+                              onChange={() => {
+                                update({ uses: on ? a.uses.filter((x) => x !== o.value) : [...a.uses, o.value] });
+                                setErrors((x) => ({ ...x, uses: '' }));
+                              }}
+                            />
+                            <span className="qz-use-ic" aria-hidden="true">
+                              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" focusable="false">
+                                {USE_ICON[o.value]}
+                              </svg>
+                            </span>
+                            <span className="qz-tile-label">{o.label}</span>
+                            {on && (
+                              <span className="qz-tile-tick" aria-hidden="true">
+                                <Icon name="Check" size={12} />
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+              )}
+
               {group.key === 'about' && (
                 <>
                   <TextField

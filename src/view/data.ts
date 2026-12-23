@@ -44,6 +44,10 @@ export const COUNTRIES: { code: string; name: string; lat: number; lng: number }
   { code: 'MOZ', name: 'Mozambique', lat: -17.3, lng: 35.5 },
   { code: 'BFA', name: 'Burkina Faso', lat: 12.3, lng: -1.6 },
   { code: 'MLI', name: 'Mali', lat: 17.4, lng: -3.5 },
+  { code: 'PAK', name: 'Pakistan', lat: 30.4, lng: 69.3 },
+  { code: 'AFG', name: 'Afghanistan', lat: 33.9, lng: 67.7 },
+  { code: 'IND', name: 'India', lat: 22.5, lng: 79.0 },
+  { code: 'BGD', name: 'Bangladesh', lat: 23.7, lng: 90.3 },
 ];
 export const countryOf = (code: string) => COUNTRIES.find((c) => c.code === code)!;
 
@@ -137,6 +141,24 @@ const ROWS: Row[] = [
   ['MLI-2027-01 bOPV sNID', 'MLI', 'polio', 'bOPV', 'crs', 'HCM Console', 'Confirmed', ['Bamako', 'Mopti'], [['2027-01-04', '2027-01-07']]],
   ['MLI-2027 Measles-rubella', 'MLI', 'measles', 'MR vaccine', 'psi', 'DHIS2', 'Planned', ['Bamako', 'Mopti'], [['2027-01-06', '2027-01-12']]],
   ['MLI-2027 SMC', 'MLI', 'malaria', 'Seasonal malaria chemoprevention', 'chai', 'HCM Console', 'Planned', ['Mopti', 'Ségou'], [['2027-07-05', '2027-07-08'], ['2027-08-02', '2027-08-05'], ['2027-08-30', '2027-09-02'], ['2027-09-27', '2027-09-30']]],
+
+  ['PAK-2026-12 bOPV NID', 'PAK', 'polio', 'bOPV', 'crs', 'HCM Console', 'Confirmed', ['Karachi', 'Peshawar', 'Quetta'], [['2026-12-15', '2026-12-28'], ['2027-02-08', '2027-02-14']]],
+  ['PAK-2027 Measles-rubella', 'PAK', 'measles', 'MR vaccine', 'undp', 'DHIS2', 'Planned', ['Karachi', 'Lahore'], [['2027-03-01', '2027-03-12']]],
+  ['AFG-2027-01 bOPV sNID', 'AFG', 'polio', 'bOPV', 'crs', 'HCM Console', 'Confirmed', ['Kandahar', 'Helmand'], [['2027-01-18', '2027-01-21']]],
+  ['IND-2027 Pulse polio NID', 'IND', 'polio', 'bOPV', 'undp', 'Non-digital', 'Confirmed', ['Uttar Pradesh', 'Bihar'], [['2027-03-07', '2027-03-11']]],
+  ['IND-2026 LF MDA', 'IND', 'ntd', 'Ivermectin, DEC and albendazole', 'chai', 'CommCare', 'Confirmed', ['Bihar', 'Jharkhand'], [['2026-12-10', '2026-12-31']]],
+  ['BGD-2027 Vitamin A week', 'BGD', 'vita', 'Vitamin A', 'chai', 'DHIS2', 'Planned', ['Dhaka', 'Chattogram'], [['2027-01-23', '2027-01-29']]],
+  // busy-week sample: 10 more campaigns overlapping 21–27 Dec 2026, to test a crowded calendar
+  ['NER-2026-12 Polio sNID', 'NER', 'polio', 'nOPV2', 'crs', 'HCM Console', 'Confirmed', ['Niamey', 'Zinder'], [['2026-12-19', '2026-12-24']]],
+  ['CMR-2026-12 Measles catch-up', 'CMR', 'measles', 'Measles vaccine', 'psi', 'DHIS2', 'Confirmed', ['Far North'], [['2026-12-17', '2026-12-30']]],
+  ['KEN-2026-12 Bed net distribution', 'KEN', 'malaria', 'Bed nets', 'mc', 'HCM Console', 'Confirmed', ['Kisumu', 'Siaya'], [['2026-12-14', '2027-01-08']]],
+  ['UGA-2026-12 Vitamin A days', 'UGA', 'vita', 'Vitamin A', 'chai', 'CommCare', 'Confirmed', ['Gulu'], [['2026-12-21', '2026-12-25']]],
+  ['COD-2026-12 Polio response', 'COD', 'polio', 'nOPV2', 'undp', 'HCM Console', 'Confirmed', ['Kinshasa', 'Kasai'], [['2026-12-20', '2026-12-29']]],
+  ['TZA-2026-12 LF MDA', 'TZA', 'ntd', 'Ivermectin and albendazole', 'chai', 'DHIS2', 'Confirmed', ['Lindi'], [['2026-12-16', '2027-01-05']]],
+  ['MOZ-2026-12 Bed net campaign', 'MOZ', 'malaria', 'Bed nets', 'gbm', 'HCM Console', 'Confirmed', ['Nampula', 'Zambezia'], [['2026-12-07', '2026-12-27']]],
+  ['BFA-2026-12 SMC final cycle', 'BFA', 'malaria', 'SPAQ', 'mc', 'HCM Console', 'Confirmed', ['Centre-Nord'], [['2026-12-22', '2026-12-26']]],
+  ['MLI-2026-12 Measles response', 'MLI', 'measles', 'Measles vaccine', 'psi', 'Non-digital', 'Confirmed', ['Mopti'], [['2026-12-18', '2026-12-28']]],
+  ['AFG-2026-12 Polio sub-national', 'AFG', 'polio', 'bOPV', 'crs', 'HCM Console', 'Confirmed', ['Kabul', 'Nangarhar'], [['2026-12-21', '2026-12-24']]],
 ];
 
 const UPDATED = ['2 hours ago', 'Yesterday', '3 days ago', '5 days ago', '1 week ago', '2 weeks ago'];
@@ -157,6 +179,57 @@ export const CAMPAIGNS: Campaign[] = ROWS.map((r, i) => ({
   updated: r[10] ?? UPDATED[(i * 7) % UPDATED.length],
   reported: r[5] === 'Non-digital' ? REPORTED[r[0]] : undefined,
 }));
+
+/* ---------------- campaigns the signed-in organisation added ---------------- */
+
+/** Initials on the organisation's colour, for an organisation with no logo. */
+const initialsLogo = (name: string) => {
+  const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48"><rect width="120" height="48" rx="6" fill="#FBEEE8"/><text x="60" y="32" text-anchor="middle" font-family="Roboto,Arial,sans-serif" font-size="22" font-weight="700" fill="#A33E0B">${ini}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
+const MINE_SOURCE: Record<string, Source> = { hcm: 'HCM Console', dhis2: 'DHIS2', commcare: 'CommCare', reveal: 'Reveal', file: 'Non-digital', manual: 'Non-digital' };
+
+/**
+ * Puts the campaigns added on "My Campaigns" (kept in this browser) onto the
+ * calendar, under the organisation's name and logo. Safe to call again: it
+ * replaces what it added last time, so edits show up.
+ */
+export function syncMine() {
+  let raw: { profile?: { org?: string; logo?: string }; campaigns?: { id: string; platform: string; name: string; country: string; disease: DiseaseKey; start: string; end: string; places: string; stage?: string; events?: { name: string; start: string; end: string }[] }[] } = {};
+  try {
+    raw = JSON.parse(localStorage.getItem('hcc-my-v1') || '{}');
+  } catch {
+    raw = {};
+  }
+  for (let i = CAMPAIGNS.length - 1; i >= 0; i--) if (CAMPAIGNS[i].partner === 'mine') CAMPAIGNS.splice(i, 1);
+  const at = PARTNERS.findIndex((p) => p.id === 'mine');
+  if (at >= 0) PARTNERS.splice(at, 1);
+  const list = raw.campaigns ?? [];
+  if (!list.length) return;
+  const org = raw.profile?.org?.trim() || 'My organisation';
+  PARTNERS.push({ id: 'mine', name: org, short: org, colour: '#C84C0E', logo: raw.profile?.logo || initialsLogo(org) });
+  for (const m of list) {
+    if (!COUNTRIES.some((c) => c.code === m.country)) continue;
+    CAMPAIGNS.push({
+      id: m.id,
+      code: `${m.country}-${m.start.slice(0, 4)}`,
+      name: m.name,
+      country: m.country,
+      disease: m.disease,
+      intervention: '',
+      partner: 'mine',
+      source: MINE_SOURCE[m.platform] ?? 'Non-digital',
+      stage: m.stage === 'Planning' ? 'Planned' : 'Confirmed',
+      ...(m.events?.length ? { reported: m.events.map((e) => ({ start: e.start, end: e.end, what: e.name })) } : {}),
+      districts: m.places.split(',').map((x) => x.trim()).filter(Boolean),
+      rounds: [{ start: m.start, end: m.end }],
+      updated: 'Just now',
+    });
+  }
+}
+syncMine();
 
 /* ---------------- dates ---------------- */
 

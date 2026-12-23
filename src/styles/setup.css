@@ -321,7 +321,7 @@
 .qz-form { display: flex; flex-direction: column; padding: 0 56px; overflow-y: auto; }
 .qz-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s3); }
 .qz-count { font-size: 0.875rem; font-weight: 500; color: var(--c-text-2); }
-.qz-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: var(--s8); }
+.qz-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-bottom: var(--s8); }
 .qz-bar span { height: 4px; border-radius: 2px; background: var(--c-divider); transition: background 0.3s ease; }
 .qz-bar span.is-on { background: var(--c-primary); }
 .qz h1 { text-align: left; font-size: 1.75rem; margin-bottom: var(--s2); color: var(--c-secondary); }
@@ -574,3 +574,72 @@
 /* Add team member (invite step): a secondary button, orange text and border on white */
 .qz-add-row { gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--c-primary); border-radius: 4px; background: #fff; color: var(--c-primary); font-weight: 500; }
 .qz-add-row:hover { box-shadow: none; background: var(--c-primary-bg); color: var(--c-primary-ink); }
+
+/* ---- DIGIT Campaign Calendar: Google stand-in and the organisation steps ---- */
+.gsi-head { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 24px; }
+.gsi-mark { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 16px; border: 1px solid #d6d5d4; border-radius: 50%; background: #fff; }
+.gsi-mark svg { width: 24px; height: 24px; }
+.su .gsi-head h1 { margin: 0 0 8px; }
+.gsi-sub { margin: 0; font-size: 16px; line-height: 1.37; color: #505a5f; }
+.gsi-account { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 1px solid #d6d5d4; border-radius: 8px; background: #fff; text-align: left; color: #505a5f; }
+.gsi-cta { margin-top: 24px; }
+.gsi-avatar { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; background: #0b4b66; color: #fff; font-weight: 700; font-size: 18px; }
+.gsi-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.gsi-who strong { font-size: 16px; font-weight: 500; color: #363636; }
+.gsi-who span { font-size: 14px; color: #505a5f; overflow-wrap: anywhere; }
+
+.qz-group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.qz-group .sf-label { font-weight: 500; color: #363636; margin-bottom: 8px; }
+.qz-group-help { margin: -4px 0 8px; }
+.qz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.qz-chip { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border: 1px solid #d6d5d4; border-radius: 20px; background: #fff; color: #363636; cursor: pointer; font-size: 16px; }
+.qz-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.qz-chip:hover { border-color: #c84c0e; }
+.qz-chip.is-on { border-color: #c84c0e; background: #fbeee8; color: #a33e0b; font-weight: 500; }
+.qz-chip:has(input:focus-visible) { outline: 2px solid #c84c0e; outline-offset: 2px; }
+.qz-uses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qz-use { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #d6d5d4; border-radius: 8px; background: #fff; cursor: pointer; }
+.qz-use:hover { border-color: #c84c0e; }
+.qz-use.is-on { border-color: #c84c0e; background: #fbeee8; }
+.qz-use input { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #c84c0e; }
+.qz-use-text { display: flex; flex-direction: column; gap: 2px; }
+.qz-use-label { font-weight: 500; color: #363636; }
+.qz-use-hint { font-size: 14px; color: #505a5f; }
+@media (max-width: 640px) { .qz-uses { grid-template-columns: 1fr; } }
+
+.qz-uses { grid-template-columns: 1fr; }
+.qz-use { align-items: center; min-height: 48px; }
+.qz-use input { margin: 0; }
+.qz-use { gap: 12px; padding: 10px 14px; min-height: 60px; }
+.qz-use-ic { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; background: #fbeee8; color: #c84c0e; }
+.qz-use.is-on .qz-use-ic { background: #c84c0e; color: #fff; }
+.qz-use-label { flex: 1; }
+.qz-use input { order: 3; }
+
+/* what the calendar is for: square cards, two by two, as the product cards */
+.qz-use-row { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+.qz-use-row .qz-tile { aspect-ratio: 1 / 0.66; justify-content: center; gap: 12px; padding: 16px; }
+.qz-use-row .qz-use-ic { flex: 0 0 auto; width: 48px; height: 48px; }
+.qz-use-row .qz-tile.is-on .qz-use-ic { background: #c84c0e; color: #fff; }
+.qz-use-row .qz-tile-label { font-size: 16px; }
+/* logo row: picture, button and Remove on one centre line */
+.qz-logo-row { align-items: center; }
+.qz-logo-row .qz-remove { display: inline-flex; align-items: center; height: 40px; }
+/* Google stand-in: the account sits centred under the centred heading */
+.gsi-account { justify-content: center; }
+.gsi-who { flex: 0 1 auto; }
+
+/* the wizard card sits in the middle of the space under the header */
+.qz-main { align-items: center; padding: 24px; }
+/* Continue and Skip for Now: a little air between them, the link at body size */
+.qz-actions { gap: 8px; }
+.qz-actions .digit-button-link { height: 32px; }
+.qz-actions .digit-button-link h2 { font-size: 16px !important; }
+/* sign-in cards sit in the middle of the space under the header; Back hangs above the card without pushing it down */
+.su-main { align-items: center; padding: 72px 16px; }
+.su-stack { position: relative; }
+.su-stack > .su-back { position: absolute; left: 0; bottom: calc(100% + 12px); }
+
+/* Back above the sign-in card: a tertiary action, plain orange text, no box */
+.su-stack > .su-back:not(.is-empty) { background: none; box-shadow: none; padding: 0; height: 32px; color: #a33e0b; }
+.su-stack > .su-back:not(.is-empty):hover { background: none; text-decoration: underline; }

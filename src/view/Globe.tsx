@@ -22,8 +22,8 @@ export const loadWorld = () =>
 
 const HOME: [number, number] = [-18, -6]; // rotation that faces Africa
 const SPEED = 7; // degrees a second
-export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: {
-  countries: Country[]; info: Map<string, CountryInfo>; picked: string | null; hover: string | null;
+export function Globe({ countries, info, picked, hover, onHover, onPick, tip, turnOnHover = true }: {
+  countries: Country[]; info: Map<string, CountryInfo>; picked: string | null; hover: string | null; turnOnHover?: boolean;
   onHover: (code: string | null) => void; onPick: (code: string) => void; tip: (code: string) => ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -41,10 +41,10 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
 
   // Bring the picked or hovered country to the front.
   useEffect(() => {
-    const code = hover ?? picked;
+    const code = (turnOnHover ? hover : null) ?? picked;
     const ct = code ? countries.find((c) => c.code === code) : null;
     state.current.target = ct ? [-ct.lng, -Math.max(-30, Math.min(30, ct.lat))] : null;
-  }, [hover, picked, countries]);
+  }, [hover, picked, countries, turnOnHover]);
 
   useEffect(() => {
     const cv = canvas.current;
@@ -99,6 +99,9 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
       ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = g; ctx.fill();
       ctx.beginPath(); path(grat); ctx.strokeStyle = 'rgba(11, 75, 102, .07)'; ctx.lineWidth = dpr; ctx.stroke();
 
+      // Pass 1: fill every country. Pass 2: outline the countries with campaigns on top, so a neighbour's
+      // white border drawn later never eats into their dark outline (it used to cut off corners).
+      const marked: Feature[] = [];
       for (const f of world) {
         const inf = pr.info.get(f.properties.iso);
         ctx.beginPath(); path(f);
@@ -107,10 +110,17 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
         ctx.fillStyle = inf.colour;
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = focus === f.properties.iso ? '#0b3d5e' : '#ffffff';
-        ctx.lineWidth = (focus === f.properties.iso ? 1.8 : .8) * dpr;
+        marked.push(f);
+      }
+      // Countries with campaigns get a dark outline as well as a colour, so they stand out without relying on colour.
+      ctx.lineJoin = 'round';
+      for (const f of marked) {
+        ctx.beginPath(); path(f);
+        ctx.strokeStyle = '#0b3d5e';
+        ctx.lineWidth = (focus === f.properties.iso ? 2.6 : 1.4) * dpr;
         ctx.stroke();
       }
+      ctx.lineJoin = 'miter';
       ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = 'rgba(11, 75, 102, .18)'; ctx.lineWidth = dpr; ctx.stroke();
 
       // live campaigns: a dot with a ring that keeps growing out
@@ -181,7 +191,8 @@ export function Globe({ countries, info, picked, hover, onHover, onPick, tip }: 
         state.current.vel = [Math.max(-cap, Math.min(cap, v[0])), Math.max(-cap, Math.min(cap, v[1]))];
         return;
       }
-      const code = hit(e);
+      // Hovering turns the hovered country to the front, so it may have slid out from under the pointer: use it anyway.
+      const code = hit(e) ?? props.current.hover;
       if (code) { onPickRef.current(code); return; }
       const ll = toLonLat(e);
       if (ll && !Number.isNaN(ll[0])) state.current.aim = [-ll[0], -Math.max(-40, Math.min(40, ll[1]))];

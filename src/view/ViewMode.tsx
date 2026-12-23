@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode, RefObject } from 'react';
+import { Button, Dropdown, Toggle } from '@egovernments/digit-ui-components';
 import { LOGO } from '../logo';
 import {
   CAMPAIGNS, COUNTRIES, DISEASES, PARTNERS, SOURCES, countryOf, cyclesOf, diseaseOf, kindOf, download, fmt, fmtRange,
@@ -32,7 +33,6 @@ const VIEWS: { key: View; label: string; key2: string }[] = [
   { key: 'week', label: 'Week', key2: 'W' },
   { key: 'month', label: 'Month', key2: 'M' },
   { key: 'year', label: 'Year', key2: 'Y' },
-  { key: 'timeline', label: 'Timeline', key2: 'L' },
 ];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -72,19 +72,102 @@ function Check({ on, onChange, children, count }: { on: boolean; onChange: () =>
   );
 }
 
+/* A field that opens a checkbox list; picked items show as chips under it. */
+type PickItem = { id: string; name: string; icon: ReactNode; n: number };
+function MultiPick({ label, allLabel, items, value, onChange }: { label: string; allLabel: string; items: PickItem[]; value: string[]; onChange: (v: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  const wrap = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLButtonElement>(null);
+  const id = `hcal-mp-${label.replace(/\W+/g, '').toLowerCase()}`;
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); field.current?.focus(); } };
+    document.addEventListener('mousedown', out);
+    wrap.current?.addEventListener('keydown', key);
+    const w = wrap.current;
+    return () => { document.removeEventListener('mousedown', out); w?.removeEventListener('keydown', key); };
+  }, [open]);
+  useEffect(() => { if (!open) setTerm(''); }, [open]);
+  const found = items.filter((i) => i.name.toLowerCase().includes(term.trim().toLowerCase()));
+  const picked = items.filter((i) => value.includes(i.id));
+  const shown = picked.length === 0 ? allLabel : picked.length === 1 ? picked[0].name : `${picked.length} selected`;
+  return (
+    <div className="hcal-mp" ref={wrap}>
+      <h3 className="hcal-dd-label" id={`${id}-l`}>{label}</h3>
+      <div className="hcal-mp-box">
+      <button ref={field} type="button" className="hcal-mp-field" aria-expanded={open} aria-controls={id} aria-labelledby={`${id}-l ${id}-v`} onClick={() => setOpen(!open)}>
+        <span id={`${id}-v`} className="hcal-ellipsis">{shown}</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M7 10l5 5 5-5z" /></svg>
+      </button>
+      {open && (
+        <div id={id} className="hcal-mp-list" role="group" aria-label={label}>
+          <div className="hcal-mp-search">
+            <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={`Search ${label.toLowerCase()}`} aria-label={`Search ${label.toLowerCase()}`} autoFocus />
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+          </div>
+          {found.length === 0 && <p className="hcal-mp-none">No {label.toLowerCase()} matches “{term.trim()}”.</p>}
+          {found.map((i) => (
+            <Check key={i.id} on={value.includes(i.id)} onChange={() => onChange(value.includes(i.id) ? value.filter((x) => x !== i.id) : [...value, i.id])}>
+              {i.icon}
+              <span className="hcal-mp-text"><span className="hcal-ellipsis">{i.name}</span><small>{i.n === 1 ? '1 campaign' : `${i.n} campaigns`}</small></span>
+            </Check>
+          ))}
+        </div>
+      )}
+      </div>
+      {picked.length > 0 && (
+        <ul className="hcal-mp-chips" aria-label={`${label} picked`}>
+          {picked.map((i) => (
+            <li key={i.id}>
+              <span className="hcal-ellipsis">{i.name}</span>
+              <button type="button" aria-label={`Remove ${i.name}`} onClick={() => onChange(value.filter((x) => x !== i.id))}>
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-export function ViewMode() {
+/** country: show only that country's campaigns, inside another page (no header, globe or country filter). */
+export function ViewMode({ country, back, heading, allCountries, onCountry }: { country?: string; back?: ReactNode; heading?: ReactNode; allCountries?: boolean; onCountry?: (code: string) => void } = {}) {
+  const emb = !!country || !!allCountries;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    if (!pickOpen) return;
+    const out = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.hcal-datebox')) setPickOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setPickOpen(false); document.querySelector<HTMLElement>('.hcal-datefield')?.focus(); } };
+    document.addEventListener('mousedown', out); document.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', key, true); };
+  }, [pickOpen]);
+  useEffect(() => {
+    if (!filtersOpen) return;
+    document.querySelector<HTMLElement>('.hcal-filter-close')?.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setFiltersOpen(false); document.querySelector<HTMLElement>('.hcal-filter-toggle')?.focus(); } };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [filtersOpen]);
   const today = useMemo(() => todayDay(), []);
   const [view, setView] = useState<View>('month');
   const [cursor, setCursor] = useState(today);
-  const [tab, setTab] = useState<DiseaseKey | 'all'>('all');
+  const [dz, setDz] = useState<DiseaseKey[]>([]);
+  const tab: DiseaseKey | 'all' = dz.length === 1 ? dz[0] : 'all';
+  const setTab = (k: DiseaseKey | 'all') => setDz(k === 'all' ? [] : [k]);
   const [q, setQ] = useState('');
   const [partners, setPartners] = useState<string[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
-  const [countries, setCountries] = useState<string[]>([]);
+  const [countries, setCountries] = useState<string[]>(country ? [country] : []);
+  useEffect(() => { setCountries(country ? [country] : []); }, [country]);
   const [selected, setSelected] = useState<string | null>(null);
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -104,8 +187,8 @@ export function ViewMode() {
         if (!hay.includes(n)) return false;
       }
       return true;
-    }).filter((c) => tab === 'all' || c.disease === tab);
-  }, [q, partners, sources, tab]);
+    }).filter((c) => !dz.length || dz.includes(c.disease));
+  }, [q, partners, sources, dz]);
   const base = useMemo(() => CAMPAIGNS.filter((c) => !countries.length || countries.includes(c.country)).filter((c) => {
     const n = q.trim().toLowerCase();
     if (partners.length && !partners.includes(c.partner)) return false;
@@ -117,13 +200,14 @@ export function ViewMode() {
     }
     return true;
   }), [q, partners, sources, countries]);
-  const list = useMemo(() => (tab === 'all' ? base : base.filter((c) => c.disease === tab)), [base, tab]);
-  const filtersOn = partners.length + sources.length + countries.length + (q ? 1 : 0) + (tab === 'all' ? 0 : 1);
-  const clearAll = () => { setPartners([]); setSources([]); setCountries([]); setQ(''); setTab('all'); };
+  const list = useMemo(() => (dz.length ? base.filter((c) => dz.includes(c.disease)) : base), [base, dz]);
+  const filtersOn = partners.length + sources.length + (country ? 0 : countries.length) + (q ? 1 : 0) + dz.length;
+  const clearAll = () => { setPartners([]); setSources([]); setCountries(country ? [country] : []); setQ(''); setDz([]); };
 
   /* navigation */
   const cp = parts(cursor);
   const step = (dir: 1 | -1) => {
+    setPicked(null);
     if (view === 'day') setCursor(cursor + dir);
     else if (view === 'week') setCursor(cursor + dir * 7);
     else if (view === 'year') setCursor(mk(cp.y + dir, cp.m, 1));
@@ -131,12 +215,19 @@ export function ViewMode() {
     else setCursor(mk(cp.y, cp.m + dir, 1));
   };
   const tlEnd = parts(mk(cp.y, cp.m + 6, 0));
+  const fieldDate = (() => { const p = parts(cursor); return `${WEEKDAYS[p.wd]}, ${p.d} ${MONTHS[p.m].slice(0, 3)} ${p.y}`; })();
   const title =
     view === 'day' ? `${WEEKDAYS_LONG[cp.wd]}, ${cp.d} ${MONTHS[cp.m]} ${cp.y}`
       : view === 'week' ? weekTitle(cursor)
       : view === 'year' ? String(cp.y)
         : view === 'timeline' ? `${MONTHS[cp.m].slice(0, 3)} ${cp.y} – ${MONTHS[tlEnd.m].slice(0, 3)} ${tlEnd.y}`
           : `${MONTHS[cp.m]} ${cp.y}`;
+  // Today only helps once you have moved away from it: hide it while the view already shows today.
+  const tp = parts(today);
+  const showsToday = view === 'day' ? cursor === today
+    : view === 'week' ? cursor - cp.wd === today - tp.wd
+      : view === 'year' ? cp.y === tp.y
+        : cp.y === tp.y && cp.m === tp.m;
   const openDay = (d: number) => { setCursor(d); setView('day'); };
   const openWeek = (d: number) => { setCursor(d); setView('week'); };
 
@@ -171,7 +262,6 @@ export function ViewMode() {
       else if (k === 'w') setView('week');
       else if (k === 'm') setView('month');
       else if (k === 'y') setView('year');
-      else if (k === 'l') setView('timeline');
       else if (e.key === 'ArrowLeft' && !t.closest('[role=tablist],[role=radiogroup],.hcal-tl')) step(-1);
       else if (e.key === 'ArrowRight' && !t.closest('[role=tablist],[role=radiogroup],.hcal-tl')) step(1);
     };
@@ -189,6 +279,10 @@ export function ViewMode() {
     setToast(`Calendar file downloaded with ${plural(items.length, 'campaign')}. Open it to add the dates to Google Calendar or Outlook.`);
   };
 
+  // On a country page, the filter lists and counts cover that country only.
+  const mineAll = country ? CAMPAIGNS.filter((c) => c.country === country) : CAMPAIGNS;
+  const countryOpts = [{ code: '', name: `All countries (${CAMPAIGNS.length})` },
+    ...COUNTRIES.filter((ct) => CAMPAIGNS.some((c) => c.country === ct.code)).map((ct) => ({ code: ct.code, name: `${ct.name} (${CAMPAIGNS.filter((c) => c.country === ct.code).length})` }))];
   const sel = selected ? CAMPAIGNS.find((c) => c.id === selected) ?? null : null;
   const tipC = tip ? CAMPAIGNS.find((c) => c.id === tip.id) ?? null : null;
   const hover: Tip = {
@@ -197,10 +291,10 @@ export function ViewMode() {
   };
 
   return (
-    <div className="hcal">
+    <div className={`hcal${emb ? ' hcal--embedded' : ''}${filtersOpen ? ' is-filters' : ''}`}>
       {/* ---------------- header ---------------- */}
-      <header className="hcal-top">
-        <a className="hcal-brand" href="#/view" aria-label="Health Campaign Calendar, home">
+      {!emb && <header className="hcal-top">
+        <a className="hcal-brand" href="#/view-old" aria-label="Health Campaign Calendar, home">
           <img src={LOGO} alt="DIGIT" className="hcal-digit" />
           <span className="hcal-brand-rule" aria-hidden />
           <span className="hcal-brand-name">Health Campaign Calendar</span>
@@ -210,43 +304,98 @@ export function ViewMode() {
           <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search campaigns, partners or places" aria-label="Search campaigns, partners or places" />
           {!q && <kbd aria-hidden>Ctrl K</kbd>}
         </div>
-      </header>
+      </header>}
 
-      <Hero list={list} mapList={anyCountry} today={today} picked={countries.length === 1 ? countries[0] : null}
-        onPick={(code) => setCountries(code && !(countries.length === 1 && countries[0] === code) ? [code] : [])} />
+      {!emb && <Hero list={list} mapList={anyCountry} today={today} picked={countries.length === 1 ? countries[0] : null}
+        onPick={(code) => setCountries(code && !(countries.length === 1 && countries[0] === code) ? [code] : [])} />}
 
       <div className="hcal-shell">
         {/* ---------------- sidebar ---------------- */}
         <aside className="hcal-side" aria-label="Filters">
-          <MiniMonth cursor={cursor} today={today} list={list} onPick={(d) => { setCursor(d); if (view === 'year') setView('day'); }} />
+          {back && <div className="hcal-side-back">{back}</div>}
+          {emb && (
+            <h2 className="hcal-filter-h">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M4.25 5.61C6.27 8.2 10 13 10 13v6c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-6s3.72-4.8 5.74-7.39A.998.998 0 0 0 18.95 4H5.04c-.83 0-1.3.95-.79 1.61z"/></svg>
+              Filter
+              {filtersOn > 0 && <button type="button" className="hcal-link hcal-filter-clear" onClick={clearAll}>Clear all</button>}
+              <button type="button" className="hcal-filter-close" aria-label="Close filters" onClick={() => { setFiltersOpen(false); document.querySelector<HTMLElement>('.hcal-filter-toggle')?.focus(); }}>
+                <Ico name="close" size={20} />
+              </button>
+            </h2>
+          )}
+          {!emb && <MiniMonth cursor={cursor} today={today} list={list} onPick={(d) => { setCursor(d); if (view === 'year') setView('day'); }} />}
 
-          <section className="hcal-side-sec">
+          {emb ? (
+            <>
+              {allCountries && (
+                <section className="hcal-side-sec hcal-side-dd">
+                  <h3 className="hcal-dd-label">Country</h3>
+                  <Dropdown option={countryOpts} optionKey="name" selected={countryOpts[0]} isSearchable
+                    select={(o: { code: string }) => { if (o.code) onCountry?.(o.code); }} ariaLabel="Country" t={(x: string) => x} />
+                </section>
+              )}
+              <section className="hcal-side-sec hcal-side-dd">
+                <h3 className="hcal-dd-label" id="hcal-dz-l">Disease</h3>
+                <div className="hcal-chipset" role="group" aria-labelledby="hcal-dz-l">
+                  <button type="button" className={`hcal-chk${dz.length === 0 ? ' is-on' : ''}`} aria-pressed={dz.length === 0} onClick={() => setDz([])}>
+                    <span className="hcal-chk-box" aria-hidden>{dz.length === 0 && <Ico name="check" size={12} />}</span>
+                    All diseases
+                  </button>
+                  {DISEASES.filter((d) => mineAll.some((c) => c.disease === d.key)).map((d) => {
+                    const on = dz.includes(d.key);
+                    return (
+                      <button key={d.key} type="button" className={`hcal-chk${on ? ' is-on' : ''}`} aria-pressed={on}
+                        onClick={() => setDz(on ? dz.filter((x) => x !== d.key) : [...dz, d.key])}>
+                        <span className="hcal-chk-box" aria-hidden>{on && <Ico name="check" size={12} />}</span>
+                        <i className="hcal-chk-sw" style={{ background: d.colour }} aria-hidden />
+                        {d.short}
+                        <span className="hcal-chk-n">{base.filter((c) => c.disease === d.key).length}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+              <section className="hcal-side-sec hcal-side-dd">
+                <MultiPick label="Organisation" allLabel="All organisations" value={partners} onChange={setPartners}
+                  items={PARTNERS.filter((p) => mineAll.some((c) => c.partner === p.id)).map((p) => ({ id: p.id, name: p.name, icon: <Logo id={p.id} size="sm" />, n: mineAll.filter((c) => c.partner === p.id).length }))} />
+              </section>
+              <section className="hcal-side-sec hcal-side-dd">
+                <MultiPick label="Campaign Platform" allLabel="All platforms" value={sources} onChange={(v) => setSources(v as Source[])}
+                  items={SOURCES.filter((src) => mineAll.some((c) => c.source === src)).map((src) => ({ id: src, name: sourceLabel(src), icon: <i className={`hcal-dot hcal-dot--${SOURCE_CLASS[src]}`} aria-hidden />, n: mineAll.filter((c) => c.source === src).length }))} />
+              </section>
+            </>
+          ) : (
+            <>
+            <section className="hcal-side-sec">
             <div className="hcal-side-head">
               <h2>Partners</h2>
               {partners.length > 0 && <button type="button" className="hcal-link" onClick={() => setPartners([])}>Clear</button>}
             </div>
-            {PARTNERS.map((p) => (
-              <Check key={p.id} on={partners.includes(p.id)} onChange={() => setPartners(toggle(partners, p.id))} count={CAMPAIGNS.filter((c) => c.partner === p.id).length}>
+            {PARTNERS.filter((p) => mineAll.some((c) => c.partner === p.id)).map((p) => (
+              <Check key={p.id} on={partners.includes(p.id)} onChange={() => setPartners(toggle(partners, p.id))} count={mineAll.filter((c) => c.partner === p.id).length}>
                 <Logo id={p.id} size="sm" />
                 <span className="hcal-ellipsis">{p.name}</span>
               </Check>
             ))}
-          </section>
+            </section>
 
-          <section className="hcal-side-sec">
+            <section className="hcal-side-sec">
             <div className="hcal-side-head">
-              <h2>Where It Is Run</h2>
+              <h2>Campaign Platform</h2>
               {sources.length > 0 && <button type="button" className="hcal-link" onClick={() => setSources([])}>Clear</button>}
             </div>
-            {SOURCES.map((s) => (
-              <Check key={s} on={sources.includes(s)} onChange={() => setSources(toggle(sources, s))} count={CAMPAIGNS.filter((c) => c.source === s).length}>
+            {SOURCES.filter((s) => mineAll.some((c) => c.source === s)).map((s) => (
+              <Check key={s} on={sources.includes(s)} onChange={() => setSources(toggle(sources, s))} count={mineAll.filter((c) => c.source === s).length}>
                 <i className={`hcal-dot hcal-dot--${SOURCE_CLASS[s]}`} aria-hidden />
                 {sourceLabel(s)}
               </Check>
             ))}
-          </section>
+            </section>
 
-          <section className="hcal-side-sec">
+            </>
+          )}
+
+          {!emb && <section className="hcal-side-sec">
             <div className="hcal-side-head">
               <h2><label htmlFor="hcal-country">Country</label></h2>
               {countries.length > 0 && <button type="button" className="hcal-link" onClick={() => setCountries([])}>Clear</button>}
@@ -260,31 +409,74 @@ export function ViewMode() {
               </select>
               <Ico name="chevD" size={18} />
             </div>
-          </section>
+          </section>}
 
           <p className="hcal-note">Sample data for this prototype. Partner names and logos are from the DIGIT HCM partners page; campaigns and dates are made up.</p>
         </aside>
 
         {/* ---------------- main ---------------- */}
         <main className="hcal-main">
+          {heading}
+          {emb && (
+            <button type="button" className="hcal-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M4.25 5.61C6.27 8.2 10 13 10 13v6c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-6s3.72-4.8 5.74-7.39A.998.998 0 0 0 18.95 4H5.04c-.83 0-1.3.95-.79 1.61z"/></svg>
+              Filter{filtersOn > 0 ? ` (${filtersOn})` : ''}
+            </button>
+          )}
+          <div className="hcal-panel">
           <div className="hcal-bar">
             <div className="hcal-bar-nav">
-              <button type="button" className="hcal-btn hcal-btn--ghost" onClick={() => setCursor(today)} title="Today (T)">Today</button>
-              <button type="button" className="hcal-icon" onClick={() => step(-1)} aria-label="Previous"><Ico name="chevL" /></button>
-              <button type="button" className="hcal-icon" onClick={() => step(1)} aria-label="Next"><Ico name="chevR" /></button>
-              <h2 className="hcal-title" aria-live="polite">{title}</h2>
+              {!emb && !showsToday && <button type="button" className="hcal-btn hcal-btn--ghost" onClick={(e) => { const bar = e.currentTarget.parentElement; setCursor(today); setTimeout(() => bar?.querySelector<HTMLElement>('[aria-label="Next"]')?.focus(), 0); }} title="Today (T)">Today</button>}
+              {emb ? (
+                <div className="hcal-pick">
+                  <div className={`hcal-datebox is-${view}`}>
+                    <h2 className="hcal-sr" aria-live="polite">{title}</h2>
+                    <span className="hcal-datefield-label" id="hcal-datefield-l">Date</span>
+                    <button type="button" className="hcal-datefield" aria-haspopup="dialog" aria-expanded={pickOpen} aria-controls="hcal-pick-pop" aria-labelledby="hcal-datefield-l hcal-datefield-v" onClick={() => setPickOpen(!pickOpen)}>
+                      <span id="hcal-datefield-v">{fieldDate}</span>
+                      <Ico name="calendar" size={20} />
+                    </button>
+                    {pickOpen && (
+                      <div id="hcal-pick-pop" className="hcal-pick-pop" role="dialog" aria-label="Pick a date">
+                        <DatePick mode={view === 'year' ? 'year' : view === 'month' ? 'month' : 'day'} cursor={cursor} today={today} list={list}
+                          onPick={(d) => { setCursor(d); setPicked(view === 'day' || view === 'week' ? d : null); setPickOpen(false); document.querySelector<HTMLElement>('.hcal-datefield')?.focus(); }} />
+                      </div>
+                    )}
+                  </div>
+                  {!showsToday && (
+                    <button type="button" className="hcal-nav-today" title="Back to today (T)"
+                      onClick={() => { setCursor(today); setPicked(null); setTimeout(() => document.querySelector<HTMLElement>('.hcal-datefield')?.focus(), 0); }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z" /></svg>
+                      Back to today
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <button type="button" className="hcal-icon" onClick={() => step(-1)} aria-label="Previous"><Ico name="chevL" /></button>
+                  <button type="button" className="hcal-icon" onClick={() => step(1)} aria-label="Next"><Ico name="chevR" /></button>
+                  <h2 className="hcal-title" aria-live="polite">{title}</h2>
+                </>
+              )}
             </div>
+            {emb ? (
+              <div className="hcal-viewtoggle" role="radiogroup" aria-label="View">
+                <Toggle name="hcal-view" options={VIEWS.map((v) => ({ code: v.key, name: v.label }))} optionsKey="name" selectedOption={view}
+                  onSelect={(k: string) => setView(k as typeof view)} />
+              </div>
+            ) : (
             <div className="hcal-seg" role="radiogroup" aria-label="View">
-              {VIEWS.map((v) => (
-                <button key={v.key} type="button" role="radio" aria-checked={view === v.key} className={view === v.key ? 'is-on' : ''} onClick={() => setView(v.key)} title={`${v.label} (${v.key2})`}>
-                  {v.label}
-                </button>
-              ))}
-            </div>
+                {VIEWS.map((v) => (
+                  <button key={v.key} type="button" role="radio" aria-checked={view === v.key} className={view === v.key ? 'is-on' : ''} onClick={() => setView(v.key)} title={`${v.label} (${v.key2})`}>
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="hcal-diseases" role="group" aria-label="Disease">
-            {(['all', ...DISEASES.map((d) => d.key)] as (DiseaseKey | 'all')[]).map((k) => {
+          {!emb && <div className="hcal-diseases" role="group" aria-label="Disease">
+            {(['all', ...DISEASES.filter((d) => !emb || mineAll.some((c) => c.disease === d.key)).map((d) => d.key)] as (DiseaseKey | 'all')[]).map((k) => {
               const d = k === 'all' ? null : diseaseOf(k);
               const n = k === 'all' ? base.length : base.filter((c) => c.disease === k).length;
               return (
@@ -297,7 +489,7 @@ export function ViewMode() {
               );
             })}
             {filtersOn > 0 && <button type="button" className="hcal-link hcal-clear" onClick={clearAll}>Clear all filters</button>}
-          </div>
+          </div>}
 
           <div className="hcal-view">
             {list.length === 0 ? (
@@ -307,9 +499,9 @@ export function ViewMode() {
                 <button type="button" className="hcal-btn hcal-btn--primary" onClick={clearAll}>Clear Filters</button>
               </div>
             ) : view === 'week' ? (
-              <WeekView cursor={cursor} today={today} list={list} onOpen={open} />
+              <WeekView cursor={cursor} today={today} list={list} onOpen={open} picked={picked} />
             ) : view === 'month' ? (
-              <MonthView cursor={cursor} today={today} list={list} onOpen={open} onDay={openDay} onWeek={openWeek} {...hover} />
+              <MonthView cursor={cursor} today={today} list={list} onOpen={open} onDay={openDay} onWeek={openWeek} picked={picked} {...hover} />
             ) : view === 'year' ? (
               <YearView year={cp.y} today={today} list={list} onDay={openDay} />
             ) : view === 'day' ? (
@@ -317,6 +509,7 @@ export function ViewMode() {
             ) : (
               <TimelineView from={mk(cp.y, cp.m, 1)} today={today} list={list} onOpen={open} {...hover} />
             )}
+          </div>
           </div>
         </main>
       </div>
@@ -440,6 +633,83 @@ function Hero({ list, mapList, today, picked, onPick }: {
 /* Mini month (sidebar)                                                */
 /* ------------------------------------------------------------------ */
 
+/* Date picker in the title dropdown (Material-style): the grid follows the view.
+   Day / Week → days, Month → months, Year → years. The header label opens the year grid. */
+type Layer = 'days' | 'months' | 'years';
+function DatePick({ mode, cursor, today, list, onPick }: { mode: 'day' | 'month' | 'year'; cursor: number; today: number; list: Campaign[]; onPick: (d: number) => void }) {
+  const c = parts(cursor), t = parts(today);
+  const [layer, setLayer] = useState<Layer>(mode === 'year' ? 'years' : mode === 'month' ? 'months' : 'days');
+  const [y, setY] = useState(c.y);
+  const [m, setM] = useState(c.m);
+  const [y0, setY0] = useState(c.y - 4);
+  const busyMonth = (yy: number, mm: number) => { const a = mk(yy, mm, 1), b = mk(yy, mm + 1, 1) - 1; return list.some((x) => roundsIn(x).some((r) => r.s <= b && r.e >= a)); };
+  const busyYear = (yy: number) => { const a = mk(yy, 0, 1), b = mk(yy + 1, 0, 1) - 1; return list.some((x) => roundsIn(x).some((r) => r.s <= b && r.e >= a)); };
+  const label = layer === 'days' ? `${MONTHS[m]} ${y}` : layer === 'months' ? `${y}` : `${y0}–${y0 + 11}`;
+  const move = (dir: 1 | -1) => {
+    if (layer === 'days') { const n = m + dir; setM((n + 12) % 12); if (n < 0 || n > 11) setY(y + dir); }
+    else if (layer === 'months') setY(y + dir);
+    else setY0(y0 + dir * 12);
+  };
+  const unit = layer === 'days' ? 'month' : layer === 'months' ? 'year' : '12 years';
+  const first = mk(y, m, 1), start = first - parts(first).wd;
+  const busy = new Set<number>();
+  if (layer === 'days') for (const x of list) for (const r of roundsIn(x)) for (let d = Math.max(r.s, start); d <= Math.min(r.e, start + 41); d++) busy.add(d);
+  return (
+    <div className="hcal-dp">
+      <div className="hcal-dp-head">
+        <button type="button" className="hcal-dp-arrow" aria-label={`Previous ${unit}`} onClick={() => move(-1)}><Ico name="chevL" size={20} /></button>
+        <button type="button" className="hcal-dp-label" aria-expanded={layer === 'years'} onClick={() => setLayer(layer === 'years' ? (mode === 'year' ? 'years' : mode === 'month' ? 'months' : 'days') : 'years')}>
+          {label}<Ico name="chevD" size={18} />
+        </button>
+        <button type="button" className="hcal-dp-arrow" aria-label={`Next ${unit}`} onClick={() => move(1)}><Ico name="chevR" size={20} /></button>
+      </div>
+      {layer === 'days' && (
+        <div className="hcal-dp-days">
+          {WEEKDAYS.map((w) => <span key={w} className="hcal-dp-wd" aria-hidden>{w.slice(0, 2)}</span>)}
+          {Array.from({ length: 42 }, (_, i) => start + i).map((d) => {
+            const p = parts(d);
+            if (p.m !== m) return <span key={d} aria-hidden />;
+            return (
+              <button key={d} type="button" className={`hcal-dp-cell${d === today ? ' is-today' : ''}${d === cursor ? ' is-sel' : ''}`}
+                aria-label={`${p.d} ${MONTHS[p.m]} ${p.y}${busy.has(d) ? ', has campaigns' : ''}`} aria-current={d === cursor ? 'date' : undefined} onClick={() => onPick(d)}>
+                {p.d}{busy.has(d) && <i aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {layer === 'months' && (
+        <div className="hcal-dp-grid">
+          {MONTHS.map((name, mm) => {
+            const sel = y === c.y && mm === c.m, now = y === t.y && mm === t.m, b = busyMonth(y, mm);
+            return (
+              <button key={name} type="button" className={`hcal-dp-cell${now ? ' is-today' : ''}${sel ? ' is-sel' : ''}`} aria-current={sel ? 'date' : undefined}
+                aria-label={`${name} ${y}${b ? ', has campaigns' : ''}`}
+                onClick={() => { if (mode === 'month') onPick(mk(y, mm, 1)); else { setM(mm); setLayer('days'); } }}>
+                {name.slice(0, 3)}{b && <i aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {layer === 'years' && (
+        <div className="hcal-dp-grid">
+          {Array.from({ length: 12 }, (_, i) => y0 + i).map((yy) => {
+            const b = busyYear(yy);
+            return (
+              <button key={yy} type="button" className={`hcal-dp-cell${yy === t.y ? ' is-today' : ''}${yy === c.y ? ' is-sel' : ''}`} aria-current={yy === c.y ? 'date' : undefined}
+                aria-label={`${yy}${b ? ', has campaigns' : ''}`}
+                onClick={() => { if (mode === 'year') onPick(mk(yy, c.m, 1)); else { setY(yy); setLayer('months'); } }}>
+                {yy}{b && <i aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MiniMonth({ cursor, today, list, onPick }: { cursor: number; today: number; list: Campaign[]; onPick: (d: number) => void }) {
   const c = parts(cursor);
   const [shown, setShown] = useState({ y: c.y, m: c.m });
@@ -489,10 +759,14 @@ const weekTitle = (d: number) => {
   return a.m === b.m ? `${a.d}–${b.d} ${MONTHS[b.m]} ${b.y}` : `${a.d} ${MONTHS[a.m].slice(0, 3)} – ${b.d} ${MONTHS[b.m].slice(0, 3)} ${b.y}`;
 };
 
-function WeekView({ cursor, today, list, onOpen }: {
-  cursor: number; today: number; list: Campaign[]; onOpen: (id: string, el?: HTMLElement | null) => void;
+function WeekView({ cursor, today, list, onOpen, picked }: {
+  cursor: number; today: number; list: Campaign[]; onOpen: (id: string, el?: HTMLElement | null) => void; picked?: number | null;
 }) {
   const ws = cursor - parts(cursor).wd;
+  useEffect(() => {
+    if (picked == null) return;
+    document.querySelector(`.hcal-wd-row[data-day="${picked}"]`)?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [picked]);
   return (
     <div className="hcal-wd">
       {Array.from({ length: 7 }, (_, i) => {
@@ -503,7 +777,7 @@ function WeekView({ cursor, today, list, onOpen }: {
         items.sort((a, b) => a.s - b.s || a.c.name.localeCompare(b.c.name));
         const id = `hcal-wd-${day}`;
         return (
-          <section key={day} className={`hcal-wd-row${day === today ? ' is-today' : ''}${p.wd >= 5 ? ' is-wkend' : ''}`} aria-labelledby={id}>
+          <section key={day} data-day={day} className={`hcal-wd-row${day === today ? ' is-today' : ''}${day === picked ? ' is-picked' : ''}${p.wd >= 5 ? ' is-wkend' : ''}`} aria-labelledby={id}>
             <h2 id={id} className="hcal-wd-date" aria-label={`${WEEKDAYS_LONG[p.wd]} ${p.d} ${MONTHS[p.m]}${day === today ? ', today' : ''}, ${plural(items.length, 'campaign')}`}>
               <span className="hcal-wd-wd">{WD3[p.wd]}</span>
               <span className="hcal-wd-num">{p.d}</span>
@@ -514,25 +788,15 @@ function WeekView({ cursor, today, list, onOpen }: {
             ) : (
               <ul className="hcal-wd-list">
                 {items.map((it) => {
-                  const d = diseaseOf(it.c.disease);
                   const len = it.e - it.s + 1, nth = day - it.s + 1;
                   const where = it.s === it.e ? 'One day' : day === it.s ? 'Starts today' : day === it.e ? 'Ends today' : `Day ${nth} of ${len}`;
-                  const st = statusOf(it.c, today);
-                  const tone = it.e < today ? 'done' : st === 'Planned' ? 'planned' : day === today ? 'live' : 'confirmed';
-                  const word = { done: 'Done', planned: 'Planned', live: 'Running now', confirmed: 'Confirmed' }[tone];
+                  const tone = toneOf(it.c, day, it.e, today);
                   const step = it.c.rounds.length > 1 ? ` · ${stepWord(it.c)} ${it.r + 1}` : '';
+                  const meta = `${countryOf(it.c.country).name} · ${where}${step}`;
                   return (
                     <li key={`${it.c.id}-${it.r}`}>
-                      <button type="button" className="hcal-wd-item" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties} onClick={(e) => onOpen(it.c.id, e.currentTarget)}
-                        aria-label={`${kindOf(it.c)}, ${countryOf(it.c.country).name}, ${partnerOf(it.c.partner).name}, ${where}${step}, ${word}`}>
-                        <span className="hcal-wd-ic" aria-hidden><DiseaseIcon k={it.c.disease} size={14} /></span>
-                        <span className="hcal-wd-text">
-                          <strong>{kindOf(it.c)}</strong>
-                          <span>{countryOf(it.c.country).name} · {where}{step}</span>
-                        </span>
-                        <Logo id={it.c.partner} size="sm" />
-                        <span className={`hcal-mcard-st is-${tone}`}>{tone === 'live' && <i aria-hidden />}{word}</span>
-                      </button>
+                      <ItemCard c={it.c} title={kindOf(it.c)} meta={meta} tone={tone} onOpen={onOpen}
+                        label={`${kindOf(it.c)}, ${partnerOf(it.c.partner).name}, ${meta}, ${TONE_WORD[tone]}`} />
                     </li>
                   );
                 })}
@@ -547,8 +811,8 @@ function WeekView({ cursor, today, list, onOpen }: {
 
 const LANES = 3; // cards stacked per week before "+N more"
 
-function MonthView({ cursor, today, list, onOpen, onDay, onWeek, onTip, offTip }: Tip & {
-  cursor: number; today: number; list: Campaign[]; onOpen: (id: string, el?: HTMLElement | null) => void; onDay: (d: number) => void; onWeek: (d: number) => void;
+function MonthView({ cursor, today, list, onOpen, onDay, onWeek, onTip, offTip, picked }: Tip & {
+  cursor: number; today: number; list: Campaign[]; onOpen: (id: string, el?: HTMLElement | null) => void; onDay: (d: number) => void; onWeek: (d: number) => void; picked?: number | null;
 }) {
   const c = parts(cursor);
   const first = mk(c.y, c.m, 1);
@@ -591,7 +855,7 @@ function MonthView({ cursor, today, list, onOpen, onDay, onWeek, onTip, offTip }
                 const d = ws + i, p = parts(d);
                 const out = p.m !== c.m;
                 return (
-                  <div key={d} className={`hcal-mg-cell${out ? ' is-out' : ''}${d === today ? ' is-today' : ''}${p.wd >= 5 ? ' is-wkend' : ''}`} style={{ gridColumn: i + 1 }}>
+                  <div key={d} className={`hcal-mg-cell${out ? ' is-out' : ''}${d === today ? ' is-today' : ''}${d === picked ? ' is-picked' : ''}${p.wd >= 5 ? ' is-wkend' : ''}`} style={{ gridColumn: i + 1 }}>
                     <button type="button" className="hcal-mg-num" onClick={() => onDay(d)} aria-label={`${WEEKDAYS_LONG[p.wd]} ${p.d} ${MONTHS[p.m]}${d === today ? ', today' : ''}`}>
                       {p.d === 1 ? `${p.d} ${MONTHS[p.m].slice(0, 3)}` : p.d}
                     </button>
@@ -602,7 +866,6 @@ function MonthView({ cursor, today, list, onOpen, onDay, onWeek, onTip, offTip }
                 const dz = diseaseOf(sg.c.disease);
                 const st = statusOf(sg.c, today);
                 const done = sg.e < today;
-                const before = sg.s < sg.a;
                 const days = sg.b - sg.a + 1;
                 return (
                   <button key={`${sg.c.id}-${sg.r}`} type="button"
@@ -611,10 +874,9 @@ function MonthView({ cursor, today, list, onOpen, onDay, onWeek, onTip, offTip }
                     onClick={(e) => onOpen(sg.c.id, e.currentTarget)}
                     onMouseEnter={(e) => onTip(sg.c.id, e)} onMouseMove={(e) => onTip(sg.c.id, e)} onMouseLeave={offTip}
                     aria-label={`${kindOf(sg.c)}, ${countryOf(sg.c.country).name}, ${partnerOf(sg.c.partner).name}, ${fmtRange(sg.s, sg.e)}, ${done ? 'done' : st.toLowerCase()}`}>
-                    <span className="hcal-sp-ic" aria-hidden><DiseaseIcon k={sg.c.disease} size={13} /></span>
                     <span className="hcal-sp-text">
                       <strong>{kindOf(sg.c)}</strong>
-                      <span>{countryOf(sg.c.country).name}{before && ` · since ${fmt(sg.s, false)}`}</span>
+                      <span>{countryOf(sg.c.country).name}</span>
                     </span>
                     {days > 1 && <Logo id={sg.c.partner} size="sm" />}
                   </button>
@@ -690,49 +952,35 @@ function YearView({ year, today, list, onDay }: { year: number; today: number; l
 
 function DayView({ day, today, list, onOpen, onDay }: { day: number; today: number; list: Campaign[]; onOpen: (id: string, el?: HTMLElement | null) => void; onDay: (d: number) => void }) {
   const running = runningOn(list, day);
-  const soon = list
-    .map((c) => ({ c, next: roundsIn(c).find((r) => r.s > day && r.s <= day + 14) }))
-    .filter((x): x is { c: Campaign; next: { s: number; e: number } } => !!x.next)
-    .sort((a, b) => a.next.s - b.next.s);
   const groups = COUNTRIES.map((ct) => ({ ct, items: running.filter((c) => c.country === ct.code) })).filter((g) => g.items.length);
   const nextAny = list.flatMap((c) => roundsIn(c).map((r) => r.s)).filter((s) => s > day).sort((a, b) => a - b)[0];
 
   return (
     <div className="hcal-day">
       <section>
-        <h2 className="hcal-day-h">{day === today ? 'Running today' : 'Running on this day'} <span>{running.length}</span></h2>
+        <h2 className="hcal-day-h">{(() => { const p = parts(day); return `${day === today ? 'Today, ' : ''}${WEEKDAYS_LONG[p.wd]}, ${p.d} ${MONTHS[p.m]} ${p.y}`; })()} <span aria-label={`${running.length} ${running.length === 1 ? 'campaign' : 'campaigns'}`}>{running.length}</span></h2>
         {running.length === 0 ? (
           <div className="hcal-day-empty">
             <p>No campaigns are running on this day.</p>
-            {nextAny != null && <button type="button" className="hcal-btn hcal-btn--ghost" onClick={() => onDay(nextAny)}>Go to Next Campaign, {fmt(nextAny)}</button>}
+            {nextAny != null && <p>The next campaign is on <button type="button" className="hcal-link hcal-next-link" onClick={() => onDay(nextAny)}>{fmt(nextAny)}</button>.</p>}
           </div>
         ) : (
-          groups.map(({ ct, items }) => (
-            <div key={ct.code} className="hcal-day-group">
-              <h3>{ct.name}</h3>
-              <ul>
-                {items.map((c) => {
-                  const rs = roundsIn(c);
-                  const i = rs.findIndex((r) => r.s <= day && day <= r.e);
-                  return (
-                    <li key={c.id}>
-                      <CampaignCard c={c} today={today} onOpen={onOpen}
-                        note={`${c.rounds.length > 1 ? `Round ${i + 1} of ${c.rounds.length} · ` : ''}${fmtRange(rs[i].s, rs[i].e)} · day ${day - rs[i].s + 1} of ${rs[i].e - rs[i].s + 1}`} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))
-        )}
-      </section>
-      <section className="hcal-day-soon">
-        <h2 className="hcal-day-h">Starting in the next 14 days <span>{soon.length}</span></h2>
-        {soon.length === 0 ? <p className="hcal-muted">Nothing starts in the next 14 days.</p> : (
-          <ul>
-            {soon.map(({ c, next }) => (
-              <li key={c.id}><CampaignCard c={c} today={today} onOpen={onOpen} note={`Starts ${fmt(next.s)} · in ${plural(next.s - day, 'day')}`} /></li>
-            ))}
+          <ul className="hcal-day-list">
+            {groups.flatMap(({ ct, items }) => items.map((c) => {
+              const rs = roundsIn(c);
+              const i = rs.findIndex((r) => r.s <= day && day <= r.e);
+              const r = rs[i];
+              const where = r.s === r.e ? 'One day' : day === r.s ? 'Starts today' : day === r.e ? 'Ends today' : `Day ${day - r.s + 1} of ${r.e - r.s + 1}`;
+              const step = c.rounds.length > 1 ? ` · ${stepWord(c)} ${i + 1}` : '';
+              const meta = `${ct.name} · ${where}${step}`;
+              const tone = toneOf(c, day, r.e, today);
+              return (
+                <li key={c.id}>
+                  <ItemCard c={c} title={kindOf(c)} meta={meta} tone={tone} onOpen={onOpen}
+                    label={`${kindOf(c)}, ${partnerOf(c.partner).name}, ${meta}, ${TONE_WORD[tone]}`} />
+                </li>
+              );
+            }))}
           </ul>
         )}
       </section>
@@ -740,22 +988,22 @@ function DayView({ day, today, list, onOpen, onDay }: { day: number; today: numb
   );
 }
 
-function CampaignCard({ c, today, note, onOpen }: { c: Campaign; today: number; note: string; onOpen: (id: string, el?: HTMLElement | null) => void }) {
+type Tone = 'done' | 'planned' | 'live' | 'confirmed';
+const TONE_WORD: Record<Tone, string> = { done: 'Done', planned: 'Planned', live: 'Ongoing', confirmed: 'Confirmed' };
+const toneOf = (c: Campaign, day: number, roundEnd: number, today: number): Tone =>
+  roundEnd < today ? 'done' : statusOf(c, today) === 'Planned' ? 'planned' : day === today ? 'live' : 'confirmed';
+
+/* One card for Day and Week: logo + status, then the name, then one plain line. */
+function ItemCard({ c, title, meta, tone, label, onOpen }: { c: Campaign; title: string; meta: string; tone: Tone; label: string; onOpen: (id: string, el?: HTMLElement | null) => void }) {
   const d = diseaseOf(c.disease);
-  const st = statusOf(c, today);
   return (
-    <button type="button" className="hcal-card" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties} onClick={(e) => onOpen(c.id, e.currentTarget)}>
-      <Logo id={c.partner} size="md" />
-      <span className="hcal-card-body">
-        <span className="hcal-card-kicker"><DiseaseIcon k={c.disease} size={14} /> {d.short} · {c.intervention}</span>
-        <strong>{c.name}</strong>
-        <span className="hcal-card-note">{note}</span>
-        <span className="hcal-card-meta"><Ico name="pin" size={14} /> {c.districts.join(', ')}</span>
+    <button type="button" className="hcal-ic" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties} onClick={(e) => onOpen(c.id, e.currentTarget)} aria-label={label}>
+      <span className="hcal-ic-top">
+        <Logo id={c.partner} size="sm" />
+        <span className={`hcal-mcard-st is-${tone}`}>{tone === 'live' && <i aria-hidden />}{TONE_WORD[tone]}</span>
       </span>
-      <span className="hcal-card-side">
-        <SourceTag s={c.source} />
-        <span className={`hcal-status hcal-status--${st.toLowerCase()}`}>{st}</span>
-      </span>
+      <strong className="hcal-ic-title">{title}</strong>
+      <span className="hcal-ic-meta">{meta}</span>
     </button>
   );
 }
@@ -804,13 +1052,13 @@ function TimelineView({ from, today, list, onOpen, onTip, offTip }: Tip & { from
                 <div key={c.id} className="hcal-tl-row" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}>
                   <button type="button" className="hcal-tl-left hcal-tl-name" onClick={(e) => onOpen(c.id, e.currentTarget)}>
                     <Logo id={c.partner} size="sm" />
-                    <span className="hcal-ellipsis">{c.name}</span>
+                    <span className="hcal-ellipsis">{kindOf(c)}</span>
                   </button>
                   <div className="hcal-tl-track" style={{ width }}>
                     {roundsIn(c).map((r, i) => (
                       <button key={i} type="button" className={`hcal-tl-bar hcal-ev--${st.toLowerCase()}`} style={{ left: x(r.s), width: Math.max(8, (r.e - r.s + 1) * TL_PX) }}
                         onClick={(e) => onOpen(c.id, e.currentTarget)} onMouseEnter={(e) => onTip(c.id, e)} onMouseMove={(e) => onTip(c.id, e)} onMouseLeave={offTip}
-                        aria-label={`${c.name}${c.rounds.length > 1 ? `, round ${i + 1}` : ''}, ${fmtRange(r.s, r.e)}`}>
+                        aria-label={`${kindOf(c)}${c.rounds.length > 1 ? `, round ${i + 1}` : ''}, ${fmtRange(r.s, r.e)}`}>
                         {c.rounds.length > 1 && (r.e - r.s + 1) * TL_PX >= 24 ? `R${i + 1}` : ''}
                       </button>
                     ))}
@@ -835,12 +1083,12 @@ function HoverCard({ c, x, y, today }: { c: Campaign; x: number; y: number; toda
   const W = 290;
   const left = Math.min(window.innerWidth - W - 12, Math.max(12, x - W / 2));
   const below = y + 220 < window.innerHeight;
-  const when = sp.end < today ? 'Finished' : sp.start <= today ? 'Running now' : `Starts in ${plural(sp.start - today, 'day')}`;
+  const when = sp.end < today ? 'Finished' : sp.start <= today ? 'Ongoing' : `Starts in ${plural(sp.start - today, 'day')}`;
   return (
     <div className="hcal-hover" role="tooltip" style={{ left, width: W, top: below ? y + 16 : undefined, bottom: below ? undefined : window.innerHeight - y + 16, '--c': d.colour } as CSSProperties}>
       <div className="hcal-hover-top"><Logo id={c.partner} size="md" /><span className="hcal-hover-when">{when}</span></div>
-      <strong>{c.name}</strong>
-      <span>{d.short} · {c.intervention}</span>
+      <strong>{kindOf(c)}</strong>
+      <span>{d.short}{c.intervention ? ` · ${c.intervention}` : ''}</span>
       <span>{fmtRange(sp.start, sp.end)}{c.rounds.length > 1 ? ` · ${c.rounds.length} rounds` : ''}</span>
       <span className="hcal-muted">{c.districts.join(', ')}, {countryOf(c.country).name}</span>
       <SourceTag s={c.source} />
@@ -848,10 +1096,7 @@ function HoverCard({ c, x, y, today }: { c: Campaign; x: number; y: number; toda
   );
 }
 
-const SOURCE_SHORT: Record<Source, string> = {
-  'HCM Console': 'HCM', DHIS2: 'DHIS2', CommCare: 'CommCare', Reveal: 'Reveal', 'Non-digital': 'Non-digital',
-};
-const whenText = (s: number, e: number, today: number) => (e < today ? 'Done' : s <= today ? 'Running now' : `In ${plural(s - today, 'day')}`);
+const whenText = (s: number, e: number, today: number) => (e < today ? 'Done' : s <= today ? 'Ongoing' : `In ${plural(s - today, 'day')}`);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
@@ -864,7 +1109,6 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
   const rounds = roundsIn(c);
   const nextIdx = Math.max(0, rounds.findIndex((r) => r.e >= today));
   const multi = c.rounds.length > 1;
-  const digital = c.source !== 'Non-digital';
 
   const [calOpen, setCalOpen] = useState(false);
   const [follow, setFollow] = useState<'idle' | 'form' | 'on'>('idle');
@@ -880,13 +1124,18 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
     return () => document.removeEventListener('mousedown', off);
   }, [calOpen]);
   useEffect(() => { if (follow === 'form') emailRef.current?.focus(); }, [follow]);
+  // DIGIT Button has no aria props for menus: tell screen readers the calendar button opens a menu, and whether it is open.
+  useEffect(() => {
+    const b = calWrap.current?.querySelector('button');
+    if (b) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', String(calOpen)); }
+  }, [calOpen]);
 
   const submitFollow = (e: FormEvent) => {
     e.preventDefault();
     if (!EMAIL_RE.test(email.trim())) { setErr('Enter an email address, like name@example.org.'); return; }
     setErr('');
     setFollow('on');
-    onToast(`You are following ${c.name}. We will email ${email.trim()} when its dates or status change.`);
+    onToast(`You are following ${kindOf(c)} in ${countryOf(c.country).name}. We will email ${email.trim()} when its dates or status change.`);
   };
   const openCal = (url: string) => { window.open(url, '_blank', 'noopener'); setCalOpen(false); };
 
@@ -899,32 +1148,21 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
       </div>
 
       <div className="hcal-details-body">
-        <div className="hcal-dt-card">
-          <div className="hcal-dt-top">
-            <div className="hcal-dt-title">
-              <h2 id="hcal-details-title">{c.name}</h2>
-              <p className="hcal-dt-sub">{c.intervention} · {p.name}</p>
-            </div>
-            <div className="hcal-dt-tags">
-              <span className={`hcal-status hcal-status--${st.toLowerCase()}`}>{st}</span>
-              <span className={`hcal-src hcal-src--${SOURCE_CLASS[c.source]}`}>Source: {SOURCE_SHORT[c.source]}</span>
-            </div>
+        <div className="hcal-dx-top">
+          <h2 id="hcal-details-title">{kindOf(c)}</h2>
+          <div className="hcal-dt-tags">
+            <span className={`hcal-status hcal-status--${st.toLowerCase()}`}>{st}</span>
+            {multi && <span className="hcal-dx-count">{plural(c.rounds.length, 'round')}</span>}
           </div>
 
           <div className="hcal-dt-actions">
             {follow === 'on' ? (
-              <button type="button" className="hcal-act is-on" aria-pressed="true" onClick={() => { setFollow('idle'); onToast(`You stopped following ${c.name}.`); }}>
-                <Ico name="check" size={16} /> Following
-              </button>
+              <Button label="Following" variation="secondary" size="medium" icon="Check" onClick={() => { setFollow('idle'); onToast(`You stopped following ${kindOf(c)} in ${countryOf(c.country).name}.`); }} />
             ) : (
-              <button type="button" className="hcal-act" aria-expanded={follow === 'form'} aria-controls="hcal-follow" onClick={() => setFollow(follow === 'form' ? 'idle' : 'form')}>
-                <Ico name="bell" size={16} /> Follow
-              </button>
+              <Button label="Follow" variation="secondary" size="medium" icon="NotificationsNone" onClick={() => setFollow(follow === 'form' ? 'idle' : 'form')} />
             )}
             <div className="hcal-menu-wrap" ref={calWrap}>
-              <button type="button" className="hcal-act" aria-haspopup="menu" aria-expanded={calOpen} onClick={() => setCalOpen(!calOpen)}>
-                <Ico name="calendar" size={16} /> Add to my calendar
-              </button>
+              <Button label="Add to my calendar" variation="secondary" size="medium" icon="CalendarToday" onClick={() => setCalOpen(!calOpen)} />
               {calOpen && (
                 <div className="hcal-menu hcal-cal-menu" role="menu" aria-label="Add to my calendar">
                   {multi && <p className="hcal-menu-note">Google and Outlook add round {nextIdx + 1} ({fmtRange(rounds[nextIdx].s, rounds[nextIdx].e)}).</p>}
@@ -940,11 +1178,6 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
                 </div>
               )}
             </div>
-            {digital && (
-              <button type="button" className="hcal-act" onClick={() => onToast(`This opens the campaign in ${c.source}. It is not connected in this prototype.`)}>
-                <Ico name="external" size={16} /> Open in {SOURCE_SHORT[c.source]}
-              </button>
-            )}
           </div>
 
           {follow === 'form' && (
@@ -960,50 +1193,69 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
               {err && <p id="hcal-follow-err" className="hcal-follow-err" role="alert">{err}</p>}
             </form>
           )}
+        </div>
 
-          <dl className="hcal-dt-facts">
+        <section className="hcal-dx-sec" aria-labelledby="hcal-about-h">
+          <h3 id="hcal-about-h">About this campaign</h3>
+          <dl className="hcal-dx-rows">
+            <div><dt>Run by</dt><dd className="hcal-dx-run"><Logo id={p.id} size="sm" />{p.name}</dd></div>
             <div><dt>Dates</dt><dd>{fmtRange(sp.start, sp.end)}</dd></div>
-            <div><dt>Boundaries</dt><dd>{countryOf(c.country).name}: {c.districts.join(', ')}</dd></div>
+            <div><dt>Boundaries</dt><dd>
+              <Button label="View all campaign boundaries" variation="link" size="medium" icon="FileDownload" isSuffix
+                onClick={() => {
+                  const iso = (n: number) => new Date(n * 86400000).toISOString().slice(0, 10);
+                  const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+                  const head = ['Campaign', 'Campaign code', 'Country', 'Boundary', 'Disease', 'Partner', 'Campaign platform', 'Start date', 'End date'];
+                  const rows = c.districts.map((b) => [kindOf(c), c.code, countryOf(c.country).name, b, diseaseOf(c.disease).label, partnerOf(c.partner).name, sourceLabel(c.source), iso(sp.start), iso(sp.end)]);
+                  const csv = '\uFEFF' + [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n');
+                  download(`${c.code.replace(/[^\w-]+/g, '-')}-boundaries.csv`, csv, 'text/csv;charset=utf-8');
+                  onToast(`Downloaded ${c.districts.length === 1 ? '1 boundary' : `${c.districts.length} boundaries`} as a CSV file. It opens in Excel.`);
+                }} />
+            </dd></div>
+            <div><dt>Campaign platform</dt><dd><span className={`hcal-src hcal-src--${SOURCE_CLASS[c.source]}`}>{sourceLabel(c.source)}</span></dd></div>
           </dl>
+        </section>
 
-        </div>
-
-        <div className="hcal-dt-run">
-          <Logo id={p.id} size="md" />
-          <div><span>Run by</span><strong>{p.name}</strong></div>
-        </div>
-
-        <section className="hcal-inside" aria-labelledby="hcal-inside-h">
+        {/* Only when there is something to show: HCM cycles, or what a non-digital campaign team reported. */}
+        {(c.source === 'HCM Console' || (c.source === 'Non-digital' && !!c.reported?.length)) && (
+        <section className="hcal-dx-sec hcal-inside" aria-labelledby="hcal-inside-h">
           <div className="hcal-inside-head">
             <h3 id="hcal-inside-h">What happens during the campaign</h3>
             <span className="hcal-inside-from">{c.source === 'Non-digital' ? 'Told to us by the campaign team' : `From ${c.source}`}</span>
           </div>
 
-          {c.source === 'HCM Console' && (
-            <ol className="hcal-cycles">
-              {cyclesOf(c).map((cy, i) => {
-                const state = cy.e < today ? 'is-done' : cy.s <= today ? 'is-live' : '';
-                return (
-                  <li key={i} className={state}>
-                    <div className="hcal-cycle-head">
-                      <span className="hcal-rounds-dot" aria-hidden />
-                      <strong>Cycle {i + 1}</strong>
-                      <span>{fmtRange(cy.s, cy.e)}</span>
-                      <span className="hcal-muted">{whenText(cy.s, cy.e, today)}</span>
-                    </div>
-                    <ul className="hcal-deliveries">
-                      {cy.deliveries.map((dl, j) => (
-                        <li key={j} className={dl.e < today ? 'is-done' : dl.s <= today ? 'is-live' : ''}>
-                          <span>Delivery {j + 1}</span>
-                          <span>{fmtRange(dl.s, dl.e)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+          {c.source === 'HCM Console' && (() => {
+            const cys = cyclesOf(c);
+            const nowCy = Math.max(0, cys.findIndex((cy) => cy.e >= today));
+            return (
+              <ol className="hcal-dx-cycles">
+                {cys.map((cy, i) => {
+                  const state = cy.e < today ? 'is-done' : cy.s <= today ? 'is-live' : '';
+                  return (
+                    <li key={i} className={state}>
+                      <details open={i === nowCy}>
+                        <summary>
+                          <span className="hcal-rounds-dot" aria-hidden />
+                          <strong>Cycle {i + 1}</strong>
+                          <span>{fmtRange(cy.s, cy.e)}</span>
+                          <span className="hcal-when">{whenText(cy.s, cy.e, today)}</span>
+                          <Ico name="chevD" size={18} className="hcal-dx-chev" />
+                        </summary>
+                        <ul className="hcal-dx-deliv">
+                          {cy.deliveries.map((dl, j) => (
+                            <li key={j} className={dl.e < today ? 'is-done' : dl.s <= today ? 'is-live' : ''}>
+                              <span>Delivery {j + 1}</span>
+                              <span>{fmtRange(dl.s, dl.e)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ol>
+            );
+          })()}
 
           {c.source === 'Non-digital' && (
             c.reported?.length ? (
@@ -1034,7 +1286,7 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
                     <span className="hcal-rounds-dot" aria-hidden />
                     <span>{multi ? `Round ${i + 1}` : 'Campaign'}</span>
                     <span>{fmtRange(r.s, r.e)}</span>
-                    <span className="hcal-muted">{whenText(r.s, r.e, today)}</span>
+                    <span className="hcal-when">{whenText(r.s, r.e, today)}</span>
                   </li>
                 ))}
               </ol>
@@ -1042,6 +1294,7 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
             </>
           )}
         </section>
+        )}
       </div>
     </aside>
   );
