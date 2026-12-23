@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { loadMy } from './setup/myStore';
 import { SetupFlow } from './setup/SetupFlow';
 import { ErrorToastHost } from './ui/ErrorToast';
 import { ViewMode } from './view/ViewMode';
 import { Planner } from './view/Planner';
-import { MyCampaigns } from './view/MyCampaigns';
+import { MyCampaigns, ProfilePage } from './view/MyCampaigns';
 import { AppShell, CalHome } from './view/AppShell';
 import { Connect } from './setup/Connect';
 import { syncMine } from './view/data';
@@ -23,6 +24,7 @@ const route = () => {
   if (h.startsWith('#/add')) return 'add';
   if (h.startsWith('#/my')) return 'my';
   if (h.startsWith('#/home')) return 'home';
+  if (h.startsWith('#/profile')) return 'profile';
   return 'start';
 };
 
@@ -33,10 +35,22 @@ function AddPage() {
 
 export default function App() {
   const [view, setView] = useState(route);
+  const last = useRef(view);
   useEffect(() => {
+    // Signed in, Back from the console must not land on the public globe or the sign-in screens.
+    // Links to the public calendar mark the way out first (see AppShell), so only Back is caught.
+    const SHELL = ['home', 'my', 'add', 'profile'];
     const on = () => {
       syncMine();
-      setView(route());
+      const next = route();
+      const out = SHELL.includes(last.current) && !SHELL.includes(next);
+      if (out && !sessionStorage.getItem('hcc-leave') && loadMy().profile.org.trim()) {
+        window.location.replace(`#/${last.current}`);
+        return;
+      }
+      sessionStorage.removeItem('hcc-leave');
+      last.current = next;
+      setView(next);
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -48,6 +62,7 @@ export default function App() {
   // Signed in: the console shell with the side nav
   if (view === 'home') return <AppShell page="home"><CalHome /></AppShell>;
   if (view === 'my') return <AppShell page="my"><MyCampaigns /></AppShell>;
+  if (view === 'profile') return <AppShell page="profile"><ProfilePage /></AppShell>;
   if (view === 'add')
     return (
       <AppShell page="add">

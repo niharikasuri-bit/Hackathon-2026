@@ -80,7 +80,7 @@ export const CAMPAIGN_TYPES: { key: string; label: string; disease: DiseaseKey }
 ];
 export const typeOf = (k: string) => CAMPAIGN_TYPES.find((t) => t.key === k);
 
-export type Profile = { name: string; org: string; orgType: string; logo: string };
+export type Profile = { name: string; org: string; orgType: string; logo: string; country?: string; email?: string; language?: string; uses?: string[] };
 export type MyData = { profile: Profile; campaigns: MyCampaign[] };
 
 const KEY = 'hcc-my-v1';

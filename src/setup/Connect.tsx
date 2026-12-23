@@ -472,18 +472,6 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
           </button>
         </li>
         <li>
-          <button type="button" className="ac-way is-file" onClick={() => choose('file')}>
-            <span className="ac-way-art" aria-hidden="true">
-              <span className="ac-way-ic"><Icon name="TableView" size={26} /></span>
-            </span>
-            <span className="ac-way-text">
-              <strong>{MODE_LABEL.file}</strong>
-              <span>Add several campaigns at once from a file.</span>
-            </span>
-            <span className="ac-way-go" aria-hidden="true"><Icon name="ChevronRight" size={20} /></span>
-          </button>
-        </li>
-        <li>
           <button type="button" className="ac-way is-manual" onClick={() => choose('manual')}>
             <span className="ac-way-art" aria-hidden="true">
               <span className="ac-way-ic"><Icon name="Edit" size={26} /></span>
@@ -825,8 +813,11 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
       </header>
 
       <main className="my-main cn-main ac">
-        <div className="ac-context">
-          <p className="ac-eyebrow">Add Campaign to Calendar</p>
+        <div className="ac-context pk-head cs-band">
+          <div>
+            <p className="ac-eyebrow">Add Campaign to Calendar</p>
+            <p className="ac-band-lead">Put your campaign on the shared calendar, so other organisations can see where and when it runs.</p>
+          </div>
           {mode && screen !== 'start' && (
             <p className="ac-way-now">
               <span>{MODE_LABEL[mode]}</span>

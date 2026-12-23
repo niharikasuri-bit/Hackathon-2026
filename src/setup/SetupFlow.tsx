@@ -84,6 +84,12 @@ export function SetupFlow({ onDone, start }: Props) {
           window.location.hash = '#/view';
         }}
         onPick={() => {
+          // Same account as before: no setup questions again, straight to Home.
+          const p = loadMy().profile;
+          if (p.email === DEMO_ACCOUNT.email || (!p.email && p.org.trim())) {
+            window.location.replace('#/home');
+            return;
+          }
           update({ via: 'google', email: DEMO_ACCOUNT.email, name: DEMO_ACCOUNT.name });
           setStage('language');
         }}
@@ -166,8 +172,8 @@ export function SetupFlow({ onDone, start }: Props) {
           if (start === 'google') {
             const my = loadMy();
             const done = patch ? { ...a, ...patch } : a;
-            saveMy({ ...my, profile: { name: done.name, org: done.org, orgType: done.orgType, logo: done.logo } });
-            window.location.hash = '#/add';
+            saveMy({ ...my, profile: { name: done.name, org: done.org, orgType: done.orgType, logo: done.logo, email: DEMO_ACCOUNT.email, language: done.language, uses: done.uses } });
+            window.location.replace('#/add');
           }
           else setStage('building');
         }

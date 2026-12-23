@@ -80,13 +80,6 @@
 .cs-cal.pl { min-height: 0; background: transparent; }
 .cs-cal .hcal-side { top: 76px; height: calc(100vh - 92px); }
 
-/* Less orange: a plain white greeting, a light nav highlight; orange stays for the main button only */
-.cs .cs-head { margin: 0 0 24px; padding: 0; background: none; }
-.cs .cs-head h1 em { color: #0b4b66; }
-.cs .sh-nav-item[aria-current='page'] { background: #f0f4f7; color: #0b4b66; }
-.cs .sh-nav-item[aria-current='page'] .ux-icon { color: #0b4b66; }
-.cs .sh-nav-item[aria-current='page']::before { display: block; background: #0b4b66; width: 4px; }
-.cs .sh-nav-item[aria-current='page']:focus-visible { box-shadow: inset 0 0 0 2px #0b4b66; }
 
 /* The public calendar: a link in the top bar, and the calendar on Home says it is the public one */
 .cs-public-top { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 1px solid #d6d5d4; border-radius: 8px; color: #0b4b66; font-weight: 500; font-size: 15px; text-decoration: none; }
@@ -99,8 +92,90 @@
 
 /* Chatbot: the public calendar's helper, in the same corner on every signed-in page */
 .cs-assist.pl { min-height: 0; background: none; }
-.cs-assist .pl-assist-open { background: #0b4b66; box-shadow: 0 10px 28px rgb(11 75 102 / 0.3); }
-.cs-assist .pl-assist-open:hover { background: #083a4f; }
-.cs-assist.is-add .pl-assist { bottom: 96px; }
-.cs-assist .pl-suggest button { border-color: #0b4b66; color: #0b4b66 !important; }
-.cs-assist .pl-suggest button:hover { background: #e6eef5; }
+
+/* Look of the reference console: grey page, white boxes, peach nav highlight with an orange bar */
+.cs .sh-content { background: #fff; }
+.cs .sh-nav-item[aria-current='page'] { background: #fbeee8; color: #0b4b66; font-weight: 700; }
+.cs .sh-nav-item[aria-current='page'] .ux-icon { color: #0b4b66; }
+.cs .sh-nav-item[aria-current='page']::before { display: block; width: 4px; background: #c84c0e; border-radius: 0 4px 4px 0; }
+.cs .sh-nav-item[aria-current='page']:focus-visible { box-shadow: inset 0 0 0 2px #0b4b66; }
+.cs .sh-nav-item { color: #0b4b66; }
+.cs .sh-nav-item .ux-icon { color: #0b4b66; }
+.cs-find { min-height: 0; background: none; margin-left: auto; width: 340px; max-width: 100%; }
+.cs-find .pl-label { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 500; color: #363636; }
+.cs-find .digit-dropdown-employee-select-wrap, .cs-find .digit-dropdown-select { width: 100%; max-width: none; }
+.cs-find .digit-dropdown-select { height: 40px; }
+
+.cs .cs-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin: 0 0 20px; padding: 0; background: none; }
+.cs .cs-head h1 { margin: 0; font: 700 32px/1.14 Roboto, sans-serif; color: #0b4b66; letter-spacing: 0; }
+.cs .cs-head p { margin: 6px 0 0; font-size: 16px; color: #0b4b66; }
+.cs .cs-head-cta { margin: 0; }
+
+.cs-box, .cs .lp-panel { background: #fff; border: 0; border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.cs-box { padding: 24px; margin-bottom: 24px; }
+.cs-box-h { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; font: 700 24px/1.14 Roboto, sans-serif; color: #0b4b66; }
+.cs-box-h .ux-icon { color: #c84c0e; }
+.cs .cs-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.cs .cs-stats li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border: 1px solid #d6d5d4; border-radius: 8px; background: linear-gradient(135deg, #fff 0%, #f5f8fa 100%); box-shadow: none; }
+.cs-stat-l { font-size: 15px; color: #505a5f; }
+.cs .cs-stats strong { font-size: 24px; color: #0b4b66; }
+.cs-stat-t { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: #505a5f; }
+.cs-stat-t.is-up { color: #00703c; }
+.cs-stat-t.is-down { color: #b91900; }
+@media (max-width: 1100px) { .cs .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .cs .cs-stats { grid-template-columns: 1fr; } }
+
+/* In your country */
+.cs-country { margin-bottom: 24px; }
+.cs-country-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.cs-country-head h2 { margin: 0; font: 700 24px/1.14 Roboto, sans-serif; color: #0b4b66; }
+.cs-country-head p { margin: 6px 0 0; font-size: 15px; color: #505a5f; }
+.cs-country-pick { width: 280px; max-width: 100%; }
+.cs-country-pick .pl-label { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 500; color: #363636; }
+.cs-country-pick .digit-dropdown-employee-select-wrap, .cs-country-pick .digit-dropdown-select { width: 100%; max-width: none; }
+.cs-row-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 0; }
+.cs-panel-head h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font: 700 20px/1.3 Roboto, sans-serif; color: #0b4b66; }
+.cs-up, .cs-clashes { list-style: none; margin: 0 0 12px; padding: 0; }
+.cs-up li, .cs-clashes li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #eee; }
+.cs-up li:first-child, .cs-clashes li:first-child { border-top: 0; }
+.cs-up-date { flex: 0 0 52px; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 8px; background: #fbeee8; color: #a33e0b; font-size: 13px; font-weight: 500; }
+.cs-up-date b { font-size: 20px; line-height: 1.1; }
+.cs-up li > div, .cs-clashes li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs-up strong { color: #363636; }
+.cs-up li > div span { font-size: 14px; color: #505a5f; }
+.cs-tag { flex: 0 0 auto; padding: 2px 8px; border-radius: 10px; background: #e6eef5; color: #0b4b66; font-size: 13px; font-weight: 500; }
+.cs-tag.is-live { background: #e3f4ee; color: #00703c; }
+.cs-new.is-warn { background: #b91900; }
+.cs-clashes li { align-items: flex-start; }
+.cs-clash-ic { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #fdecea; color: #b91900; }
+.cs-clashes p { margin: 0; font-size: 15px; line-height: 1.45; color: #363636; }
+.cs-clash-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cs-clash-top strong { color: #b91900; }
+.cs-none { margin: 8px 0 16px; color: #505a5f; }
+@media (max-width: 1100px) { .cs-row-even { grid-template-columns: 1fr; } }
+
+/* The public calendar in a white box too */
+.cs .cs-cal.pl { padding: 24px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+
+/* Every screen: title and description in the SaaS peach band (.pk-head), content in white cards below */
+.cs .pk-head { margin: calc(-1 * var(--s8)) calc(-1 * clamp(24px, 4vw, 56px)) 24px; padding: 32px clamp(24px, 4vw, 56px) 40px; border-radius: 0; background: linear-gradient(180deg, #fbeee8 0%, rgb(251 238 232 / 0.6) 55%, rgb(251 238 232 / 0) 100%); }
+.cs .pk-head h1 { margin: 0; font: 700 32px/1.14 Roboto, sans-serif; letter-spacing: 0; color: #0b4b66; }
+.cs .pk-head h1:focus { outline: none; }
+.cs .pk-head p { margin: 8px 0 0; font-size: 16px; color: #505a5f; max-width: 760px; }
+.cs .ac-context.pk-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.cs .ac-context .ac-eyebrow { margin: 0; font: 700 32px/1.14 Roboto, sans-serif; letter-spacing: 0; text-transform: none; color: #0b4b66; }
+.cs .ac-context .ac-way-now { margin: 0; }
+/* View Public Calendar: orange, like the DIGIT secondary button */
+.cs .cs-public-top { border: 1px solid #c84c0e; border-radius: 4px; color: #c84c0e; background: #fff; }
+.cs .cs-public-top .ux-icon { color: #c84c0e; }
+.cs .cs-public-top:hover { background: #fbeee8; }
+/* DIGIT logo first, then the organisation */
+.cs .sh-org { gap: 12px; }
+.cs .sh-org .sh-digit { height: 24px; width: auto; }
+.cs-top-rule { width: 1px; height: 28px; background: #d6d5d4; }
+.cs .cs-org { gap: 10px; }
+.cs .cs-org .sh-org-name { font-weight: 500; }
+.cs a.cs-org { padding: 4px 8px; border-radius: 8px; color: #363636; text-decoration: none; }
+.cs a.cs-org:hover { background: #fbeee8; }
+.cs a.cs-org[aria-current='page'] { background: #fbeee8; }
+.cs a.cs-org:focus-visible { outline: 3px solid #0b4b66; outline-offset: 2px; }
