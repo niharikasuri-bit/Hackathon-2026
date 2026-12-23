@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './i18n';
+import './lib/sentenceCase';
 import '@egovernments/digit-ui-components-css/dist/index.css';
 import './styles/app.css';
 import './styles/branding.css';

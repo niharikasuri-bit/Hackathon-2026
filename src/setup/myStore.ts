@@ -47,6 +47,8 @@ export type MyCampaign = {
   name: string;
   country: string;
   disease: DiseaseKey;
+  /** Co-delivered campaign: the other diseases it covers, after the first. */
+  also?: DiseaseKey[];
   start: string;
   end: string;
   places: string;

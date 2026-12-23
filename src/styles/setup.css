@@ -643,3 +643,9 @@
 /* Back above the sign-in card: a tertiary action, plain orange text, no box */
 .su-stack > .su-back:not(.is-empty) { background: none; box-shadow: none; padding: 0; height: 32px; color: #a33e0b; }
 .su-stack > .su-back:not(.is-empty):hover { background: none; text-decoration: underline; }
+/* Google sign-up as step 1 of the wizard */
+.qz .gsi-account { margin-top: 8px; }
+.qz .gsi-mark.is-small { width: 32px; height: 32px; margin: 0; flex: none; }
+.qz .gsi-mark.is-small svg { width: 18px; height: 18px; }
+.qz .gsi-note { margin: 16px 0 0; font-size: 14px; color: #505a5f; }
+.qz .gsi-account { justify-content: flex-start; } .qz .gsi-account .gsi-mark { margin-left: auto; }

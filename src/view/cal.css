@@ -614,3 +614,4 @@
 .hcal-day-group ul { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .hcal .hcal-day-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .hcal-day-list > li, .hcal-wd-list > li { display: flex; } .hcal-day-list .hcal-ic, .hcal-wd-list .hcal-ic { height: 100%; }
+.hcal-heat-key.is-top { margin: 0 0 12px; }

@@ -3,7 +3,7 @@ import { loadMy } from './setup/myStore';
 import { SetupFlow } from './setup/SetupFlow';
 import { ErrorToastHost } from './ui/ErrorToast';
 import { ViewMode } from './view/ViewMode';
-import { Planner } from './view/Planner';
+import { Assistant, Planner } from './view/Planner';
 import { ChangeLogPage, MyCampaigns, ProfilePage } from './view/MyCampaigns';
 import { AppShell, CalHome } from './view/AppShell';
 import { Connect } from './setup/Connect';
@@ -82,6 +82,9 @@ export default function App() {
       <>
         <SetupFlow key="login" />
         <ErrorToastHost />
+        <div className="pl cs-assist">
+          <Assistant country={null} />
+        </div>
       </>
     );
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode, RefObject } from 'react';
 import { Button, Dropdown, TextInput } from '@egovernments/digit-ui-components';
 import { Icon } from '../components/Icon';
+import { COUNTRIES, countryOf } from '../view/data';
 import { BRAND_COLOURS, PRODUCTS, type Product } from '../lib/model';
 import { ORG_TYPES, PRODUCT_OPTIONS, USE_OPTIONS, type Answers } from './steps';
 import { Backdrop } from './Backdrop';
@@ -9,6 +10,7 @@ import { AccountLink } from './AccountLink';
 import { DOMAIN, accountSub, checkSub } from './link';
 import { DEVICE, Figure, GREY, GREY_2, INK } from './Figure';
 import { LOGO } from '../logo';
+import { Req } from '../lib/Req';
 
 /**
  * After sign-up or log-in: a few questions, grouped into four short steps on
@@ -17,14 +19,14 @@ import { LOGO } from '../logo';
  * adds a teammate). The right panel holds the form.
  */
 
-type GroupKey = 'org' | 'logo' | 'uses' | 'about' | 'account' | 'products' | 'look' | 'team';
+type GroupKey = 'org' | 'logo' | 'uses' | 'country' | 'about' | 'account' | 'products' | 'look' | 'team';
 
 /** DIGIT Campaign Calendar asks: your name (filled in from Google), the organisation (name and type), its logo (optional), then what the calendar is for. */
 export const GROUPS: { key: GroupKey; optional?: boolean }[] = [
   { key: 'about' },
   { key: 'org' },
   { key: 'logo', optional: true },
-  { key: 'uses' },
+  { key: 'country' },
 ];
 
 const ORANGE = '#C84C0E';
@@ -285,6 +287,34 @@ function UsesArt({ a }: { a: Answers }) {
   );
 }
 
+/** A globe with a pin dropping on it; the label card shows the country once it is picked. */
+function CountryArt({ a }: { a: Answers }) {
+  const name = a.country ? countryOf(a.country).name : '';
+  return (
+    <svg viewBox="0 0 360 360" className="qz-art" aria-hidden="true" fontFamily="Roboto, sans-serif">
+      <circle cx={180} cy={190} r={150} fill={GREY_2} />
+      <g transform="translate(180 205)">
+        <circle r={96} fill="#FFFFFF" stroke={DEVICE} strokeWidth={2.4} />
+        <ellipse rx={96} ry={34} fill="none" stroke={GREY} strokeWidth={2} />
+        <ellipse rx={40} ry={96} fill="none" stroke={GREY} strokeWidth={2} />
+        <path d="M-96 0 H96 M0 -96 V96" stroke={GREY} strokeWidth={2} />
+        <path d="M-58 -58 C-40 -70 -14 -66 -6 -50 C2 -34 -18 -26 -10 -10 C-2 6 -26 14 -40 4 C-54 -6 -70 -20 -58 -58 Z" fill={name ? ORANGE_BG : GREY} stroke={name ? ORANGE : '#C9C9C9'} strokeWidth={1.6} />
+        <path d="M10 -8 C26 -22 52 -18 60 0 C70 22 56 52 36 62 C20 70 8 52 14 34 C18 20 0 8 10 -8 Z" fill={GREY} stroke="#C9C9C9" strokeWidth={1.6} />
+      </g>
+      <g className={name ? 'qz-pin is-on' : 'qz-pin'} transform={`translate(${name ? 152 : 180} ${name ? 150 : 96})`}>
+        <ellipse cx={0} cy={2} rx={10} ry={3.5} fill="#000000" opacity={0.15} />
+        <path d="M0 0 C-16 -22 -22 -32 -22 -42 A22 22 0 1 1 22 -42 C22 -32 16 -22 0 0 Z" fill={name ? ORANGE : '#B1B4B6'} />
+        <circle cx={0} cy={-42} r={8} fill="#FFFFFF" />
+      </g>
+      <g transform="translate(196 74)">
+        <rect width={140} height={40} rx={8} fill="#FFFFFF" stroke={name ? ORANGE : GREY} strokeWidth={2} />
+        <text x={70} y={26} textAnchor="middle" fontSize={15} fontWeight={700} fill={name ? TEAL : '#9A9A9A'}>{name || 'Your country'}</text>
+      </g>
+      <Ground />
+    </svg>
+  );
+}
+
 /** The team: one more person appears for each address added. */
 function TeamArt({ a }: { a: Answers }) {
   const count = splitEmails(a.invites).filter((x) => !badEmails(x).length).length;
@@ -368,7 +398,7 @@ function TextField({
 }) {
   return (
     <div className={`su-field qz-field${error ? ' has-error' : ''}`}>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{label}<Req /></label>
       <div className="text-input digit-text-input-field">
         <TextInput
           id={id}
@@ -543,6 +573,10 @@ export function Questions({
       setErrors({ uses: 'Choose at least one' });
       return requestAnimationFrame(() => document.getElementById(`${uid}-u0`)?.focus());
     }
+    if (group.key === 'country' && !a.country) {
+      setErrors({ country: 'Choose your country' });
+      return requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${CSS.escape(`${uid}-c0`)} input`)?.focus());
+    }
     if (group.key === 'about' && !a.name.trim()) {
       setErrors({ name: 'Enter your name' });
       return nameRef.current?.focus();
@@ -594,6 +628,7 @@ export function Questions({
     },
     logo: { title: 'Add your logo', lead: 'Help people recognise your campaigns at a glance.' },
     uses: { title: 'What do you want to use DIGIT Campaign Calendar for?', lead: 'Choose all that apply.' },
+    country: { title: 'Where is your organisation based?', lead: 'Choose the country you work in. Your home page shows the campaigns there.' },
     about: { title: 'What should we call you?', lead: 'We filled this in from your Google account. Change it if you like.' },
     account: {
       title: 'What’s your account called?',
@@ -615,6 +650,7 @@ export function Questions({
     org: <LookArt a={a} />,
     logo: <LogoArt a={a} />,
     uses: <UsesArt a={a} />,
+    country: <CountryArt a={a} />,
     about: <AboutArt a={a} />,
     account: <AccountArt a={a} />,
     products: <ProductsArt a={a} />,
@@ -623,7 +659,7 @@ export function Questions({
   };
 
   const primary =
-    group.key === 'about' || group.key === 'org' || group.key === 'logo' ? 'Continue' : group.key === 'uses' ? 'Finish' : group.key === 'team' ? (a.invites.trim() ? 'Send Invites and Finish' : 'Finish') : 'Continue';
+    group.key === 'about' || group.key === 'org' || group.key === 'logo' ? 'Continue' : group.key === 'uses' || group.key === 'country' ? 'Finish' : group.key === 'team' ? (a.invites.trim() ? 'Send Invites and Finish' : 'Finish') : 'Continue';
 
   return (
     <div className="sf su qz">
@@ -682,7 +718,7 @@ export function Questions({
                   />
 
                   <div className={`su-field qz-field${errors.orgType ? ' has-error' : ''}`}>
-                    <label id={`${uid}-type-l`}>Type of organisation</label>
+                    <label id={`${uid}-type-l`}>Type of organisation<Req /></label>
                     <div id={`${uid}-t0`} aria-labelledby={`${uid}-type-l`} className="qz-type">
                       <Dropdown
                         option={ORG_TYPES.map((t) => ({ code: t, name: t }))}
@@ -787,6 +823,28 @@ export function Questions({
                       })}
                     </div>
                   </fieldset>
+              )}
+
+              {group.key === 'country' && (
+                <div className={`su-field qz-field${errors.country ? ' has-error' : ''}`}>
+                  <label id={`${uid}-country-l`}>Country<Req /></label>
+                  <div id={`${uid}-c0`} aria-labelledby={`${uid}-country-l`} className="qz-type">
+                    <Dropdown
+                      option={[...COUNTRIES].sort((x, y) => x.name.localeCompare(y.name)).map((c) => ({ code: c.code, name: c.name }))}
+                      optionKey="name"
+                      selected={a.country ? { code: a.country, name: countryOf(a.country).name } : undefined}
+                      select={(o: { code: string }) => {
+                        update({ country: o.code });
+                        setErrors((x) => ({ ...x, country: '' }));
+                      }}
+                      placeholder="Choose a country"
+                      isSearchable
+                      ariaLabel="Country"
+                      t={(x: string) => x}
+                    />
+                  </div>
+                  {errors.country && <ErrorText id={`${uid}-cerr`}>{errors.country}</ErrorText>}
+                </div>
               )}
 
               {group.key === 'about' && (

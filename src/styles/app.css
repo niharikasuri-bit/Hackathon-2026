@@ -2154,3 +2154,5 @@ input.geo-check:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (forced-colors: active) { .err-toast { border: 2px solid CanvasText; } }
 .err-toast-host { z-index: 40; }
 .err-toast-host:empty { display: none; }
+/* Required questions: red asterisk after the label */
+.req-star { color: #b91900; font-weight: 700; }

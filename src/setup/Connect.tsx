@@ -1,15 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCard, Button, Dropdown, MultiSelectDropdown, PopUp, Stepper, TextInput } from '@egovernments/digit-ui-components';
+import { AlertCard, Button, Dropdown, MultiSelectDropdown, PopUp, Stepper, Tag, TextInput } from '@egovernments/digit-ui-components';
 import { Icon } from '../components/Icon';
 import { LOGO } from '../logo';
 import { CAMPAIGNS, COUNTRIES, DISEASES, countryOf, diseaseOf, fmtRange, kindOf, partnerOf, toDay, todayDay, type Campaign, type DiseaseKey } from '../view/data';
 import '../view/my.css';
 import { kidsOf } from './areas';
 import { DiseaseIcon } from '../view/icons';
+import { Req } from '../lib/Req';
 import {
-  CAMPAIGN_TYPES, SAMPLE_FOLLOWERS, loadMy, nowStamp, platformOf, saveMy, typeOf,
+  CAMPAIGN_TYPES, loadMy, nowStamp, platformOf, saveMy, typeOf,
   type MyCampaign, type Platform,
 } from './myStore';
 
@@ -19,7 +20,7 @@ import {
  *    or add details manually. HCM campaigns show up on the calendar on their own.
  *  - Adding manually: the DIGIT stepper, Type → When → Where → Stage, with a "Your campaign" panel beside it.
  *    Stage is skipped when the start date has passed: the campaign shows as Ongoing.
- *  - Review comes after. Publish runs the overlap check; "Publish anyway" emails the other owners once.
+ *  - Review comes after. Publish runs the overlap check; "Add My Campaign Anyway" emails the other owners once.
  * A prototype: nothing is sent anywhere; the platform lists, file rows and areas are samples.
  */
 
@@ -116,6 +117,9 @@ type AreaPick = { path: string[]; checked: boolean };
 type Draft = {
   disease: DiseaseKey | '';
   type: string;
+  /** Co-delivered campaign: the other diseases, after the first, and the campaign type for each. */
+  also: DiseaseKey[];
+  alsoType: Record<string, string>;
   start: string;
   end: string;
   showEvents: boolean;
@@ -129,9 +133,9 @@ type Draft = {
   link: string;
   tags: string[];
 };
-const PRESET_EVENTS = ['Training', 'Delivery', 'Supervision'];
+const PRESET_EVENTS = ['Planning and Setup', 'Training', 'Delivery'];
 const freshDraft = (contact: string): Draft => ({
-  disease: '', type: '', start: '', end: '', showEvents: false,
+  disease: '', type: '', also: [], alsoType: {}, start: '', end: '', showEvents: false,
   events: PRESET_EVENTS.map((name, i) => ({ id: i + 1, name, start: '', end: '', preset: true })),
   country: '', areas: [], stage: '', name: '', contact, email: '', link: '', tags: [],
 });
@@ -149,7 +153,7 @@ const deepest = (picks: string[][]) => picks.flat().filter((k) => !picks.flat().
 
 type Rank = 0 | 1 | 2; // 0 still being planned, 1 confirmed, 2 ongoing
 type Where = 'HCM' | 'calendar' | 'own';
-type Mine = { label: string; country: string; disease: DiseaseKey; start: string; end: string; areas: string[]; rank: Rank; where: Where };
+type Mine = { label: string; country: string; disease: DiseaseKey; diseases: DiseaseKey[]; start: string; end: string; areas: string[]; rank: Rank; where: Where };
 type Match = { mine: Mine; other: Campaign; score: number; days: string; areas: string; type: string; common: number; range: string; shared: string[]; sameType: boolean; mineRange: string; theirRange: string };
 
 function findMatches(list: Mine[]): Match[] {
@@ -171,11 +175,13 @@ function findMatches(list: Mine[]): Match[] {
       }
       if (best <= 0) continue;
       const shared = c.districts.filter((x) => mineNames.has(x.toLowerCase()));
-      const sameType = c.disease === m.disease;
+      // Same disease: any disease of a co-delivered campaign counts.
+      const sameType = m.diseases.includes(c.disease) || (c.also ?? []).some((x) => m.diseases.includes(x));
       const longest = Math.max(b - a + 1, toDay(bestR.end) - toDay(bestR.start) + 1);
       const areaPart = shared.length ? (30 * shared.length) / Math.min(c.districts.length, Math.max(1, level1Count(m.areas, c.districts))) : 0;
       const score = Math.min(100, Math.round((sameType ? 40 : 0) + (30 * best) / longest + Math.min(30, areaPart)));
-      if (score < 50) continue;
+      // Sheet rule: campaigns in different boundaries are never flagged; the cut-off is 60%.
+      if (!shared.length || score < 60) continue;
       const lo = Math.max(a, toDay(bestR.start));
       const hi = Math.min(b, toDay(bestR.end));
       out.push({
@@ -213,7 +219,7 @@ function DField({ id, label, desc, error, optional, children }: { id: string; la
     <div className={`ac-field${error ? ' has-error' : ''}`} id={`${id}-wrap`}>
       <label className="ac-label" htmlFor={id}>
         {label}
-        {optional && <span className="ac-opt"> (optional)</span>}
+        {optional ? <span className="ac-opt"> (optional)</span> : <Req />}
       </label>
       {desc && <p className="ac-desc" id={`${id}-desc`}>{desc}</p>}
       {children}
@@ -266,7 +272,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
 
   const set = (patch: Partial<Draft>) => {
     setD((x) => ({ ...x, ...patch }));
-    setErrors((x) => ({ ...x, ...Object.fromEntries(Object.keys(patch).map((k) => [k, ''])) }));
+    setErrors((x) => ({ ...x, ...Object.fromEntries(Object.keys(patch).map((k) => [k, ''])), ...Object.fromEntries(Object.keys(patch.alsoType ?? {}).map((k) => [`type-${k}`, ''])) }));
   };
   /** Shows the errors and moves focus to the first one. True when there is one. */
   const fail = (e: Record<string, string>) => {
@@ -328,10 +334,14 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
       if (screen === 'connect' && !remote) return void fail({ remote: 'Choose the platform' });
       if (find !== 'found') return void fail(screen === 'file' ? { file: 'Choose a CSV or Excel file' } : { find: 'Find your campaigns first' });
       if (!picked.length) return void fail({ picked: 'Choose at least one campaign' });
-      return go('review');
+      return publish();
     }
     if (screen === 'type') {
-      if (fail({ disease: d.disease ? '' : 'Choose the disease', type: d.type ? '' : 'Choose the type of campaign' })) return;
+      if (fail({
+        disease: d.disease ? '' : 'Choose the disease',
+        type: d.type ? '' : d.also.length ? `Choose the campaign type for ${diseaseOf(d.disease as DiseaseKey).label}` : 'Choose the type of campaign',
+        ...Object.fromEntries(d.also.map((k) => [`type-${k}`, d.alsoType[k] ? '' : `Choose the campaign type for ${diseaseOf(k).label}`])),
+      })) return;
       return next();
     }
     if (screen === 'when') {
@@ -372,13 +382,15 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
   };
 
   /* ----- publish ----- */
-  const autoName = () => typeOf(d.type)?.label ?? 'Campaign';
+  // A co-delivered campaign is named after every campaign type in it.
+  const autoName = () => [d.type, ...d.also.map((k) => d.alsoType[k])].map((x) => typeOf(x)?.label).filter(Boolean).join(' + ') || 'Campaign';
+  const allDz = () => [d.disease, ...d.also].filter(Boolean) as DiseaseKey[];
   const mineList = (): Mine[] =>
     mode === 'manual'
-      ? [{ label: autoName(), country: d.country, disease: (d.disease || typeOf(d.type)!.disease) as DiseaseKey, start: d.start, end: d.end, areas: [...new Set(d.areas.flatMap((a) => a.path))], rank: (skipStage ? 2 : d.stage === 'Planning' ? 0 : 1) as Rank, where: 'calendar' as Where }]
+      ? [{ label: autoName(), country: d.country, disease: (d.disease || typeOf(d.type)!.disease) as DiseaseKey, diseases: allDz(), start: d.start, end: d.end, areas: [...new Set(d.areas.flatMap((a) => a.path))], rank: (skipStage ? 2 : d.stage === 'Planning' ? 0 : 1) as Rank, where: 'calendar' as Where }]
       : found
           .filter((f) => picked.includes(f.id))
-          .map((f) => ({ label: f.name, country: f.country, disease: f.disease, start: f.start, end: f.end, areas: f.places.split(',').map((x) => x.trim()), rank: (started(f.start) ? 2 : 1) as Rank, where: (mode === 'file' ? 'calendar' : remote === 'hcm' ? 'HCM' : 'own') as Where }));
+          .map((f) => ({ label: f.name, country: f.country, disease: f.disease, diseases: [f.disease], start: f.start, end: f.end, areas: f.places.split(',').map((x) => x.trim()), rank: (started(f.start) ? 2 : 1) as Rank, where: (mode === 'file' ? 'calendar' : remote === 'hcm' ? 'HCM' : 'own') as Where }));
 
   const publish = (force = false) => {
     if (!force) {
@@ -396,7 +408,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
         .filter((f) => picked.includes(f.id))
         .map((f, i) => ({
           id: `my-${t + i}`, platform, identifier: f.id, name: f.name, country: f.country, disease: f.disease,
-          start: f.start, end: f.end, places: f.places, followers: SAMPLE_FOLLOWERS,
+          start: f.start, end: f.end, places: f.places, followers: [],
           stage: started(f.start) ? 'Ongoing' : 'All planned',
           source: from,
           areas: f.places.split(',').map((x) => ({ path: [x.trim()], checked: true })),
@@ -406,8 +418,8 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
     } else {
       added = [
         {
-          id: `my-${t}`, platform: 'manual', identifier: '', name: autoName(), country: d.country, disease: (d.disease || typeOf(d.type)!.disease) as DiseaseKey,
-          start: d.start, end: d.end, places: level1(d.areas).join(', '), followers: SAMPLE_FOLLOWERS,
+          id: `my-${t}`, platform: 'manual', identifier: '', name: autoName(), country: d.country, disease: (d.disease || typeOf(d.type)!.disease) as DiseaseKey, also: d.also.length ? d.also : undefined,
+          start: d.start, end: d.end, places: level1(d.areas).join(', '), followers: [],
           type: d.type, events: filledEvents(d).map(({ name, start, end }) => ({ name: name.trim(), start, end })),
           areas: d.areas, stage: skipStage ? 'Ongoing' : (d.stage as 'Planning' | 'All planned'),
           contact: d.contact || undefined, source: 'Self-reported', emailed: owners.length ? owners : undefined,
@@ -438,7 +450,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
   const stageNow = skipStage ? 'Ongoing' : d.stage;
   // One point per answer: what, when, where, stage. Points not answered yet stay grey.
   const sumItems: { key: string; icon: ReactNode; label: string; value: string; sub?: string }[] = ty && dz ? [
-    { key: 'what', icon: <DiseaseIcon k={dz.key} size={22} />, label: 'Campaign', value: ty.label, sub: `For ${dz.label}` },
+    { key: 'what', icon: <DiseaseIcon k={dz.key} size={22} />, label: 'Campaign', value: autoName(), sub: `For ${allDz().map((k) => diseaseOf(k).label).join(', ')}` },
     { key: 'when', icon: <Icon name="CalendarToday" size={22} />, label: 'Dates', value: d.start && d.end ? dayRange(d.start, d.end) : '', sub: d.start && d.end ? `${Math.round(toDay(d.end) - toDay(d.start)) + 1} days` : undefined },
     { key: 'where', icon: <Icon name="LocationOn" size={22} />, label: 'Boundaries', value: areaCount ? `${areaCount} ${areaCount === 1 ? 'boundary' : 'boundaries'}` : '', sub: areaCount ? `In ${countryOf(d.country).name}` : undefined },
     { key: 'stage', icon: <Icon name={stageNow === 'Ongoing' ? 'PlayCircle' : stageNow === 'All planned' ? 'CheckCircle' : 'Schedule'} size={22} />, label: 'Stage', value: stageNow, sub: stageNow === 'Ongoing' ? 'The campaign has started' : stageNow === 'All planned' ? 'Dates, teams and supplies are fixed' : stageNow === 'Planning' ? 'Plans are still being made' : undefined },
@@ -469,12 +481,8 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
                 <span aria-hidden="true"> · </span>
                 <Icon name="Schedule" size={16} />
                 {dayRange(f.start, f.end)}
-                <span aria-hidden="true"> · </span>
-                <Icon name="LocationOn" size={16} />
-                {f.places}
               </span>
             </span>
-            <span className="ac-row-id">{f.id}</span>
           </label>
         ))}
       </div>
@@ -547,7 +555,8 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
         {remote && (
           <section className="ac-box" aria-labelledby={`${uid}-sh`}>
             <h2 id={`${uid}-sh`}>Sign in to {platformOf(remote).name}</h2>
-            <p className="ac-box-lead">We only read your campaign names, dates and places.</p>
+            <p className="ac-box-lead">Enter the details of your {platformOf(remote).name} account.</p>
+            <AlertCard label="What We Read" className="ac-read" additionalElements={[<p key="r">We only read your campaign names, dates and boundaries.</p>]} />
             <div className="ac-grid ac-signin">
               {signIn.map((f) => {
                 const k = `c-${f.key}`;
@@ -627,14 +636,44 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
     lead = 'People on the calendar find campaigns by type, so choose the one that fits best.';
     body = (
       <>
-        <DField id={`${uid}-disease`} label="Disease" error={err('disease')}>
-          <Dropdown option={diseaseOpts} optionKey="name" selected={diseaseOpts.find((o) => o.code === d.disease)} isSearchable
-            select={(o: Opt) => set({ disease: o.code as DiseaseKey, type: typeOf(d.type)?.disease === o.code ? d.type : '' })} placeholder="Choose a disease" ariaLabel="Disease" t={T} />
+        <DField id={`${uid}-disease`} label="Disease" desc="Delivering for more than one disease together? Choose each one." error={err('disease')}>
+          <div className={`ac-ms ac-dz-ms${allDz().length === 1 ? ' is-one' : ''}${allDz().length === 0 ? ' is-empty' : ''}`} data-one={allDz().length === 1 ? diseaseOf(allDz()[0]).label : undefined}>
+            <MultiSelectDropdown key={allDz().join('|') || 'none'} options={diseaseOpts} optionsKey="name" chipsKey="code" isSearchable disablePortal
+              selected={diseaseOpts.filter((o) => allDz().includes(o.code as DiseaseKey))} defaultLabel="Choose a disease"
+              config={{ isDropdownWithChip: true, numberOfChips: 6, clearLabel: 'Clear All' }}
+              onSelect={(sel: [unknown, Opt][]) => {
+                const codes = (sel ?? []).map((x) => x[1].code as DiseaseKey);
+                if (codes.join('|') === allDz().join('|')) return;
+                const typeFor = (k: DiseaseKey) => (k === d.disease ? d.type : d.alsoType[k] ?? '');
+                const [first, ...rest] = codes;
+                set({ disease: first ?? '', type: first ? typeFor(first) : '', also: rest, alsoType: Object.fromEntries(rest.map((k) => [k, typeFor(k)])) });
+              }}
+              t={(x: string) => (x === 'NO_RESULTS_FOUND' ? 'No results found' : diseaseOpts.find((o) => o.code === x)?.name ?? x)} />
+          </div>
         </DField>
-        <DField id={`${uid}-type`} label="Campaign type" error={err('type')}>
-          <Dropdown key={d.disease || 'none'} option={typeOpts} optionKey="name" selected={typeOpts.find((o) => o.code === d.type)} isSearchable disabled={!d.disease}
-            select={(o: Opt) => set({ type: o.code })} placeholder={d.disease ? 'Choose a campaign type' : 'Choose the disease first'} ariaLabel="Campaign type" t={T} />
-        </DField>
+        {allDz().length < 2 ? (
+          <DField id={`${uid}-type`} label="Campaign type" error={err('type')}>
+            <Dropdown key={d.disease || 'none'} option={typeOpts} optionKey="name" selected={typeOpts.find((o) => o.code === d.type)} isSearchable disabled={!d.disease}
+              select={(o: Opt) => set({ type: o.code })} placeholder={d.disease ? 'Choose a campaign type' : 'Choose the disease first'} ariaLabel="Campaign type" t={T} />
+          </DField>
+        ) : (
+          <section className="ac-box ac-co" aria-labelledby={`${uid}-coh`}>
+            <h2 id={`${uid}-coh`}>What is delivered for each disease?</h2>
+            <p className="ac-box-lead">Choose the campaign type for each disease in this co-delivered campaign.</p>
+            {allDz().map((k) => {
+              const opts: Opt[] = CAMPAIGN_TYPES.filter((x) => x.disease === k).map((x) => ({ code: x.key, name: x.label }));
+              const key = k === d.disease ? 'type' : `type-${k}`;
+              const cur = k === d.disease ? d.type : d.alsoType[k];
+              return (
+                <DField key={k} id={`${uid}-${key}`} label={`Campaign type for ${diseaseOf(k).label}`} error={err(key)}>
+                  <Dropdown option={opts} optionKey="name" selected={opts.find((o) => o.code === cur)} isSearchable
+                    select={(o: Opt) => set(k === d.disease ? { type: o.code } : { alsoType: { ...d.alsoType, [k]: o.code } })}
+                    placeholder="Choose a campaign type" ariaLabel={`Campaign type for ${diseaseOf(k).label}`} t={T} />
+                </DField>
+              );
+            })}
+          </section>
+        )}
       </>
     );
   } else if (screen === 'when') {
@@ -662,16 +701,16 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
         ) : (
           <section className="ac-box ac-events" aria-labelledby={`${uid}-evh`}>
             <div className="ac-ev-top">
-              <h2 id={`${uid}-evh`}>Campaign events <span className="ac-opt">(optional)</span></h2>
+              <h2 id={`${uid}-evh`}>Campaign Events <span className="ac-opt">(optional)</span></h2>
               {/* Changed your mind: close the table and drop what was entered in it. */}
-              <Button variation="link" icon="Delete" label="Remove Campaign Events" className="ac-link ac-ev-off"
+              <button type="button" className="ac-ev-x" aria-label="Remove campaign events" title="Remove campaign events"
                 onClick={() => {
                   setD((x) => ({ ...x, showEvents: false, events: freshDraft('').events }));
                   setErrors((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith('ev-'))));
                   window.setTimeout(() => (document.querySelector('.ac-form .ac-link') as HTMLElement | null)?.focus(), 0);
-                }} />
+                }}><Icon name="Close" size={24} /></button>
             </div>
-            <p className="ac-box-lead">Add what happens inside the campaign, like training or delivery. Each event must fall inside the campaign dates.</p>
+            <p className="ac-ev-lead">Add what happens inside the campaign, like training or delivery. Each event must fall inside the campaign dates{d.start && d.end ? ` (${dayRange(d.start, d.end)})` : ''}.</p>
             <div className="ac-ev-tbl">
             <div className="ac-ev-head" aria-hidden="true"><span>Event</span><span>Start date</span><span>End date</span><span /></div>
             <ul>
@@ -691,7 +730,9 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
                       )}
                       {(['start', 'end'] as const).map((w) => (
                         <div key={w} className="ac-ev-field">
-                          <TextInput id={`${uid}-${k}-${w}`} name={`${k}-${w}`} type="date" value={ev[w]} ariaLabel={`${w === 'start' ? 'Start date' : 'End date'} of ${n}`}
+                          <TextInput id={`${uid}-${k}-${w}`} name={`${k}-${w}`} type="date" value={ev[w]}
+                            min={(w === 'end' && ev.start) || d.start || undefined} max={d.end || undefined}
+                            populators={{ min: (w === 'end' && ev.start) || d.start || undefined, max: d.end || undefined }} ariaLabel={`${w === 'start' ? 'Start date' : 'End date'} of ${n}`}
                             onChange={(x: { target: { value: string } }) => setEv(ev.id, { [w]: x.target.value })} />
                         </div>
                       ))}
@@ -839,8 +880,8 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
       ) : (
         <>
           <RevSec id={`${uid}-r1`} title="Type" action={edit('type', 'campaign type')}>
-            <Row k="Disease" v={d.disease ? diseaseOf(d.disease).label : ''} />
-            <Row k="Campaign type" v={ty?.label} />
+            <Row k="Disease" v={allDz().map((k) => diseaseOf(k).label).join(', ')} />
+            <Row k="Campaign type" v={autoName()} />
           </RevSec>
           <RevSec id={`${uid}-r2`} title="When" action={edit('when', 'dates')}>
             <Row k="Dates" v={d.start && d.end ? dayRange(d.start, d.end) : ''} />
@@ -925,7 +966,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
             {screen === 'review' ? (
               <Button variation="primary" label="Publish" onClick={() => publish()} />
             ) : (
-              <Button variation="primary" label={mode === 'manual' && screen === 'stage' ? 'Publish' : fromReview ? 'Back to Review' : 'Continue'} onClick={onContinue} />
+              <Button variation="primary" label={(mode === 'manual' && screen === 'stage') || ((screen === 'connect' || screen === 'file') && find === 'found') ? 'Publish' : fromReview ? 'Back to Review' : 'Continue'} onClick={onContinue} />
             )}
           </div>
         </footer>
@@ -957,7 +998,7 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
   );
 }
 
-/** The suggestion copy shown on the flag (the user's own wording). Campaign A is yours, Campaign B the one on the calendar. */
+/** The suggestion copy shown on the flag (the user's own wording). Named as "your campaign" and "their campaign", like the table. */
 function suggestions(m: Match): string[] {
   const day = (iso: string) => fmtRange(toDay(iso), toDay(iso));
   const o = m.other;
@@ -969,42 +1010,71 @@ function suggestions(m: Match): string[] {
   const a = m.mine;
   const aType = a.label;
   const bType = kindOf(o);
-  const inWhere = (w: Where) => (w === 'HCM' ? 'HCM' : w === 'calendar' ? 'the calendar' : 'its own platform');
+  // Where each side makes the change. "Own platform" is said as yours or theirs, never "its own".
+  const inWhere = (w: Where, who: 'A' | 'B') => (w === 'HCM' ? 'HCM' : w === 'calendar' ? 'the calendar' : who === 'A' ? 'your own platform' : 'their own platform');
   const out = [
-    `These two campaigns are in the same area on the same days (${m.range}).`,
+    m.shared.length
+      ? `These two campaigns are in the same boundaries on the same days (${m.range}).`
+      : `These two campaigns are in ${countryOf(o.country)?.name ?? o.country} on the same days (${m.range}), in different boundaries.`,
     ...(() => {
       const sameKind = aType.toLowerCase() === bType.toLowerCase();
-      const dz = diseaseOf(a.disease).label;
+      // Co-delivered: name the disease the two campaigns share, and the rest.
+      const theirs = [o.disease, ...(o.also ?? [])];
+      const both = a.diseases.filter((k) => theirs.includes(k));
+      const dz = (both.length ? both : a.diseases).map((k) => diseaseOf(k).label).join(', ');
+      const mineDz = a.diseases.map((k) => diseaseOf(k).label).join(', ');
+      const theirDz = theirs.map((k) => diseaseOf(k).label).join(', ');
       // Same disease but a different campaign type: one point, not two.
       if (m.sameType && !sameKind) return [`You are running a campaign for the same disease type (${dz}), but the campaign types differ (${aType} and ${bType}).`];
       return [
-        m.sameType ? `You are running a campaign for the same disease type (${dz}).` : `The disease types differ (${dz} and ${diseaseOf(o.disease).label}).`,
+        m.sameType ? `You are running a campaign for the same disease type (${dz}).` : `The disease types differ (${mineDz} and ${theirDz}).`,
         sameKind ? `Both campaigns are the same campaign type (${aType}).` : `The campaign types differ (${aType} and ${bType}).`,
       ];
     })(),
-    'You may like to ask the other team how you can work together. You could share visits on those days, or run one after the other.',
+    m.shared.length
+      ? 'You may like to ask the other team how you can work together. You could share visits on those days, or run one after the other.'
+      : 'You may like to ask the other team how you can work together on those days.',
   ];
-  const change = (name: string, rank: Rank, start: string, w: Where) => rank === 0
-    ? `${name} is still being planned and starts on ${day(start)}, so it can change more easily. If you both agree, you may like to update its dates or areas so the two fit together. You can do this in ${inWhere(w)}.`
-    : `${name} is confirmed and starts on ${day(start)}. It has more room to change than the other campaign. If you both agree, you may like to update its dates or areas so the two fit together. You can do this in ${inWhere(w)}.`;
+  const change = (name: string, rank: Rank, start: string, w: Where, who: 'A' | 'B') => rank === 0
+    ? `${name} is still being planned and starts on ${day(start)}, so it can change more easily. If you both agree, you may like to update its dates or boundaries so the two fit together. ${who === 'A' ? 'You' : 'They'} can do this in ${inWhere(w, who)}.`
+    : `${name} is confirmed and starts on ${day(start)}. It has more room to change than the other campaign. If you both agree, you may like to update its dates or boundaries so the two fit together. ${who === 'A' ? 'You' : 'They'} can do this in ${inWhere(w, who)}.`;
   if (a.rank === 0 && b.rank === 0) {
-    const how = a.where !== b.where ? `Campaign A can be changed in ${inWhere(a.where)} and Campaign B in ${inWhere(b.where)}.`
-      : a.where === 'own' ? "You can do this in each campaign's own platform." : `You can do this in ${inWhere(a.where)}.`;
-    out.push(`Both campaigns are still being planned (they start on ${day(a.start)} and ${day(bStart)}), so either team can change. You may like to agree on dates and areas together. ${how}`);
+    const how = a.where === 'own' && b.where === 'own' ? 'You can do this in your own platform, and they can in their own platform.'
+      : a.where !== b.where ? `You can change your campaign in ${inWhere(a.where, 'A')}, and they can change theirs in ${inWhere(b.where, 'B')}.`
+      : `You can do this in ${inWhere(a.where, 'A')}.`;
+    out.push(`Both campaigns are still being planned (they start on ${day(a.start)} and ${day(bStart)}), so either team can change. You may like to agree on dates and boundaries together. ${how}`);
   } else if (a.rank < b.rank) {
-    out.push(change('Campaign A', a.rank, a.start, a.where));
-    if (b.rank === 2) out.push(`Campaign B is ongoing and started on ${day(bStart)}, so its dates stay the same.`);
+    out.push(change('Your campaign', a.rank, a.start, a.where, 'A'));
+    if (b.rank === 2) out.push(`Their campaign is ongoing and started on ${day(bStart)}, so its dates stay the same.`);
   } else if (b.rank < a.rank) {
-    out.push(change('Campaign B', b.rank, bStart, b.where));
-    if (a.rank === 2) out.push(`Campaign A is ongoing and started on ${day(a.start)}, so its dates stay the same.`);
+    out.push(change('Their campaign', b.rank, bStart, b.where, 'B'));
+    if (a.rank === 2) out.push(`Your campaign is ongoing and started on ${day(a.start)}, so its dates stay the same.`);
   }
   if (a.where === 'HCM' && b.where === 'HCM') out.push('Both campaigns are in HCM. HCM Console may have a template to set them up as one.');
   return out;
 }
 
+/** What the owner of the other campaign gets by email, in the words of the Hackathon Cases sheet. */
+function messageToThem(m: Match): string[] {
+  const o = m.other;
+  const theirDays = o.rounds.reduce((n, r) => n + toDay(r.end) - toDay(r.start) + 1, 0);
+  const pct = (a: number, b: number) => `${Math.round((100 * a) / Math.max(1, b))}%`;
+  const strength = m.score >= 80 ? 'Strong match' : m.score >= 60 ? 'Good match' : 'Match';
+  return [
+    `${strength} (${m.score}%)`,
+    `${pct(Math.min(m.common, theirDays), theirDays)} of your campaign's days overlap`,
+    `${pct(m.shared.length, o.districts.length)} of your boundaries are shared`,
+    m.mine.label.toLowerCase() === kindOf(o).toLowerCase() ? 'Your campaign type matches theirs' : 'Your campaign type is different from theirs',
+  ];
+}
+
 /** The overlap popup: one side-by-side table (like the duplication review), facts only, a Match or Different tag per row. */
 function MatchAlert({ matches, onEdit, onPublish }: { matches: Match[]; onEdit: () => void; onPublish: () => void }) {
   const [at, setAt] = useState(0);
+  // compare: the side-by-side table. view: the other campaign's details. message: write to its owner. sent: done.
+  const [pane, setPane] = useState<'compare' | 'view' | 'message' | 'sent'>('compare');
+  const [extra, setExtra] = useState('');
+  const [sentTo, setSentTo] = useState<string[]>([]);
   const m = matches[at];
   const p = partnerOf(m.other.partner);
   const twice = matches[0].score >= 95;
@@ -1012,46 +1082,60 @@ function MatchAlert({ matches, onEdit, onPublish }: { matches: Match[]; onEdit: 
   const heading = twice ? 'Campaign May Already Be on the Calendar'
     : matches.length > 1 ? `${matches.length} Campaigns Run at the Same Time` : 'Campaign Runs at the Same Time';
   const where = countryOf(m.mine.country).name;
-  const message = shared
+  const message = twice
+    ? `A campaign in ${where} has the same disease, dates and boundaries as yours. Review the details below.`
+    : shared
     ? `A campaign in ${where} runs in the same boundaries on the same days. Review the details below.`
     : `A campaign in ${where} runs on the same days. Review the details below.`;
   const count = (n: number) => `${n} ${n === 1 ? 'boundary' : 'boundaries'}`;
   type Row = { label: string; mine: string; theirs: string; res: 'same' | 'diff' | 'part' };
   const rows: Row[] = [
     { label: 'Campaign', mine: m.mine.label, theirs: kindOf(m.other), res: m.mine.label.toLowerCase() === kindOf(m.other).toLowerCase() ? 'same' : 'diff' },
-    { label: 'Disease', mine: diseaseOf(m.mine.disease).label, theirs: diseaseOf(m.other.disease).label, res: m.sameType ? 'same' : 'diff' },
+    { label: 'Disease', mine: m.mine.diseases.map((k) => diseaseOf(k).label).join(', '), theirs: diseaseOf(m.other.disease).label, res: m.sameType ? 'same' : 'diff' },
     { label: 'Dates', mine: m.mineRange, theirs: m.theirRange, res: m.mineRange === m.theirRange ? 'same' : 'part' },
-    { label: 'Boundaries', mine: count(m.mine.areas.length), theirs: count(m.other.districts.length), res: shared ? 'part' : 'diff' },
+    { label: 'Boundaries', mine: count(m.mine.areas.length), theirs: count(m.other.districts.length), res: !shared ? 'diff' : m.shared.length === m.other.districts.length && m.shared.length >= m.mine.areas.length ? 'same' : 'part' },
   ];
-  const note = (r: Row) => r.label === 'Dates' && m.common ? <span className="ma-note">{m.common} {m.common === 1 ? 'day' : 'days'} the same</span>
-    : r.label === 'Boundaries' && m.shared.length ? <span className="ma-note">{m.shared.length} {m.shared.length === 1 ? 'overlap' : 'overlaps'}</span> : null;
-  const todo = shared ? suggestions(m) : [];
+  // The Result column: Match, part the same, or Different, as a tag.
+  const tag = (r: Row) => r.res === 'same' ? <Tag label="Match" type="error" showIcon={false} stroke />
+    : r.res === 'part' ? <Tag label={r.label === 'Dates' ? `${m.common} ${m.common === 1 ? 'day' : 'days'} the same` : `${count(m.shared.length)} the same`} type="warning" showIcon={false} stroke />
+    : <Tag label="Different" type="success" showIcon={false} stroke />;
+  const todo = twice
+    ? [`Check with ${p.name} whether this is the same campaign.`, 'If it is the same campaign, go back and do not add this one.']
+    : suggestions(m);
   return createPortal(
     <PopUp className="ma-pop" type="alert" alertHeading={heading} alertMessage={message} onClose={onEdit} onOverlayClick={onEdit}
       showAlertAsSvg iconFill="#B91900"
-      footerChildren={[
-        <Button key="pub" variation="secondary" label="Publish Anyway" onClick={onPublish} />,
-        <Button key="edit" variation="primary" label="Go Back and Edit" onClick={onEdit} />,
-      ]}>
+      footerChildren={pane === 'message' ? [
+        <Button key="cancel" variation="secondary" label="Cancel" onClick={() => setPane('view')} />,
+        <Button key="send" variation="primary" label="Send Message" onClick={() => { setSentTo([...new Set([...sentTo, m.other.id])]); setPane('sent'); }} />,
+      ] : [
+        <Button key="pub" variation="secondary" label="Add My Campaign Anyway" onClick={onPublish} />,
+        pane === 'compare' ? <Button key="view" variation="primary" label="View Their Campaign" onClick={() => setPane('view')} />
+          : pane === 'view' && !sentTo.includes(m.other.id) ? <Button key="msg" variation="primary" icon="Email" label="Send a Message" onClick={() => setPane('message')} />
+          : null,
+      ].filter(Boolean)}>
+      {/* The cross closes the popup and goes back to edit the campaign. */}
+      <button type="button" className="ma-x" aria-label="Close and go back to edit" title="Close" onClick={onEdit}><Icon name="Close" size={24} /></button>
       {matches.length > 1 && (
         <div className="ma-pick" role="group" aria-label="Campaigns at the same time">
           {matches.map((x, k) => (
-            <button key={x.other.id} type="button" className={k === at ? 'is-on' : ''} aria-pressed={k === at} onClick={() => setAt(k)}>
+            <button key={x.other.id} type="button" className={k === at ? 'is-on' : ''} aria-pressed={k === at} onClick={() => { setAt(k); setPane('compare'); setExtra(''); }}>
               {kindOf(x.other)}<span>{partnerOf(x.other.partner).name}</span>
             </button>
           ))}
         </div>
       )}
+      {pane === 'compare' && <>
       {shared && (
         <p className="ma-bar">{m.score}% Match Found</p>
       )}
       <table className="ma-cmp">
         <caption className="ma-sr">Your campaign compared with {kindOf(m.other)} by {p.name}</caption>
-        <thead><tr><th scope="col"><span className="ma-sr">Detail</span></th><th scope="col">Campaign A (yours)</th><th scope="col">Campaign B (on the calendar)</th></tr></thead>
+        <thead><tr><th scope="col">Detail</th><th scope="col">Your campaign</th><th scope="col">This campaign</th><th scope="col">Result</th></tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.label} className={r.res === 'same' ? '' : 'is-diff'}>
-              <th scope="row">{r.label}</th><td>{r.mine}</td><td>{r.theirs}{note(r)}{r.res !== 'same' && <span className="ma-sr"> (different)</span>}</td>
+            <tr key={r.label} className={`ma-r-${r.res}`}>
+              <th scope="row">{r.label}</th><td>{r.mine}</td><td>{r.theirs}</td><td>{tag(r)}</td>
             </tr>
           ))}
         </tbody>
@@ -1059,6 +1143,48 @@ function MatchAlert({ matches, onEdit, onPublish }: { matches: Match[]; onEdit: 
       {todo.length > 0 && (
         <AlertCard label="What You Can Do" className="ma-todo"
           additionalElements={[<ul key="t">{todo.map((t) => <li key={t}>{t}</li>)}</ul>]} />
+      )}
+      </>}
+      {pane !== 'compare' && (
+        <button type="button" className="ma-back" onClick={() => setPane(pane === 'message' ? 'view' : 'compare')}>
+          <Icon name="ArrowBack" size={18} />{pane === 'message' ? 'Back to their campaign' : 'Back to the comparison'}
+        </button>
+      )}
+      {pane === 'view' && (
+        <div className="ma-them">
+          <div className="ma-them-head">
+            <img className="ma-logo" src={p.logo} alt="" />
+            <span><strong>{kindOf(m.other)}</strong><span>{p.name}</span></span>
+          </div>
+          <dl className="ma-dl">
+            <div><dt>Disease</dt><dd>{diseaseOf(m.other.disease).label}</dd></div>
+            <div><dt>What is delivered</dt><dd>{m.other.intervention || '–'}</dd></div>
+            <div><dt>Dates</dt><dd>{m.other.rounds.map((r, k) => <span key={k}>{m.other.rounds.length > 1 ? `Round ${k + 1}: ` : ''}{fmtRange(toDay(r.start), toDay(r.end))}</span>)}</dd></div>
+            <div><dt>Boundaries</dt><dd>{m.other.districts.join(', ')}, {countryOf(m.other.country).name}</dd></div>
+            <div><dt>Stage</dt><dd>{m.other.stage}</dd></div>
+          </dl>
+          {sentTo.includes(m.other.id)
+            ? <p className="ma-sent-note"><Icon name="CheckCircle" size={18} />You sent a message to {p.name}.</p>
+            : null}
+        </div>
+      )}
+      {pane === 'message' && (
+        <div className="ma-msg">
+          <h3>Message to {p.name}</h3>
+          <p className="ma-msg-lead">We send this to the email {p.name} gave when they added the campaign. Their email stays private.</p>
+          <div className="ma-msg-box" aria-label="What they will get">
+            <strong>{messageToThem(m)[0]}</strong>
+            <ul>{messageToThem(m).slice(1).map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
+          <label htmlFor="ma-note" className="ma-msg-label">Add a note <span className="ac-opt">(optional)</span></label>
+          <textarea id="ma-note" className="ma-note-in" rows={3} value={extra} onChange={(e) => setExtra(e.target.value)} />
+        </div>
+      )}
+      {pane === 'sent' && (
+        <div className="ma-done" role="status">
+          <Icon name="CheckCircle" size={24} />
+          <span><strong>Message sent to {p.name}</strong>They will get it by email. You can still add your campaign, or close this to go back and edit it.</span>
+        </div>
       )}
     </PopUp>,
     document.body,

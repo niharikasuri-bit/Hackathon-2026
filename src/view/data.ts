@@ -59,6 +59,8 @@ export type Campaign = {
   name: string;
   country: string;
   disease: DiseaseKey;
+  /** Co-delivered campaign: the other diseases it covers, after the first. */
+  also?: DiseaseKey[];
   intervention: string;
   partner: string;
   source: Source;
@@ -201,7 +203,7 @@ const MINE_SOURCE: Record<string, Source> = { hcm: 'HCM Console', dhis2: 'DHIS2'
  * replaces what it added last time, so edits show up.
  */
 export function syncMine() {
-  let raw: { profile?: { org?: string; logo?: string }; campaigns?: { id: string; platform: string; name: string; country: string; disease: DiseaseKey; start: string; end: string; places: string; stage?: string; events?: { name: string; start: string; end: string }[] }[] } = {};
+  let raw: { profile?: { org?: string; logo?: string }; campaigns?: { id: string; platform: string; name: string; country: string; disease: DiseaseKey; also?: DiseaseKey[]; start: string; end: string; places: string; stage?: string; events?: { name: string; start: string; end: string }[] }[] } = {};
   try {
     raw = JSON.parse(localStorage.getItem('hcc-my-v1') || '{}');
   } catch {
@@ -222,6 +224,7 @@ export function syncMine() {
       name: m.name,
       country: m.country,
       disease: m.disease,
+      ...(m.also?.length ? { also: m.also } : {}),
       intervention: '',
       partner: 'mine',
       source: MINE_SOURCE[m.platform] ?? 'Non-digital',
@@ -412,7 +415,7 @@ export function toIcs(list: Campaign[]) {
 }
 
 export function toCsv(list: Campaign[]) {
-  const head = ['Code', 'Campaign', 'Country', 'Areas', 'Disease', 'Intervention', 'Organisation', 'Source', 'Status', 'Start', 'End', 'Rounds'];
+  const head = ['Code', 'Campaign', 'Country', 'Boundaries', 'Disease', 'Intervention', 'Organisation', 'Source', 'Status', 'Start', 'End', 'Rounds'];
   const q = (s: string | number) => `"${String(s).replace(/"/g, '""')}"`;
   const rows = list.map((c) => {
     const s = span(c);
@@ -491,3 +494,7 @@ export function kindOf(c: Campaign) {
   if (/Ivermectin/.test(i)) return 'Medicine for river blindness and LF';
   return c.name;
 }
+
+/** A co-delivered campaign counts under each of its diseases. */
+export const diseasesOf = (c: Campaign): DiseaseKey[] => [c.disease, ...(c.also ?? [])];
+export const hasDisease = (c: Campaign, k: DiseaseKey) => c.disease === k || !!c.also?.includes(k);

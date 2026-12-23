@@ -3,7 +3,7 @@ import type { CSSProperties, FormEvent, ReactNode, RefObject } from 'react';
 import { Button, MultiSelectDropdown, Toggle } from '@egovernments/digit-ui-components';
 import { LOGO } from '../logo';
 import {
-  CAMPAIGNS, COUNTRIES, DISEASES, PARTNERS, SOURCES, countryOf, cyclesOf, diseaseOf, kindOf, download, fmt, fmtRange,
+  CAMPAIGNS, COUNTRIES, DISEASES, PARTNERS, SOURCES, countryOf, cyclesOf, diseaseOf, diseasesOf, hasDisease, kindOf, download, fmt, fmtRange,
   fromDay, googleCalUrl, outlookCalUrl, partnerOf, span, statusOf, toDay, toIcs, todayDay,
   type Campaign, type DiseaseKey, type Source,
 } from './data';
@@ -56,7 +56,7 @@ export function Logo({ id, size = 'md' }: { id: string; size?: 'sm' | 'md' | 'lg
 const SOURCE_CLASS: Record<Source, string> = {
   'HCM Console': 'hcm', DHIS2: 'dhis2', CommCare: 'commcare', Reveal: 'reveal', 'Non-digital': 'paper',
 };
-const sourceLabel = (s: Source) => (s === 'Non-digital' ? 'Non-digital campaign' : s);
+const sourceLabel = (s: Source) => (s === 'Non-digital' ? 'Non-digital campaign' : s === 'HCM Console' ? 'DIGIT HCM' : s);
 function SourceTag({ s }: { s: Source }) {
   return <span className={`hcal-src hcal-src--${SOURCE_CLASS[s]}`}>{sourceLabel(s)}</span>;
 }
@@ -115,13 +115,15 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
   }, [filtersOpen]);
   const today = useMemo(() => todayDay(), []);
   const [view, setView] = useState<View>('month');
-  const [cursor, setCursor] = useState(today);
+  // "See It on the Calendar" opens the calendar on the new campaign's first day.
+  const [cursor, setCursor] = useState(() => { const g = sessionStorage.getItem('hcc-goto'); return g ? toDay(g) : today; });
+  useEffect(() => { sessionStorage.removeItem('hcc-goto'); }, []);
   const [dz, setDz] = useState<DiseaseKey[]>([]);
   const tab: DiseaseKey | 'all' = dz.length === 1 ? dz[0] : 'all';
   const setTab = (k: DiseaseKey | 'all') => { setKd([]); setDz(k === 'all' ? [] : [k]); };
   /* campaign types picked one by one, under their disease */
   const [kd, setKd] = useState<string[]>([]);
-  const fits = (c: Campaign) => (!dz.length || dz.includes(c.disease)) && (!kd.length || kd.includes(kindOf(c)));
+  const fits = (c: Campaign) => (!dz.length || diseasesOf(c).some((x) => dz.includes(x))) && (!kd.length || kd.includes(kindOf(c)));
   const [q, setQ] = useState('');
   const [partners, setPartners] = useState<string[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
@@ -143,7 +145,7 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
       if (sources.length && !sources.includes(c.source)) return false;
       if (n) {
         const p = partnerOf(c.partner);
-        const hay = [c.code, c.name, c.intervention, p.name, p.short, countryOf(c.country).name, ...c.districts, diseaseOf(c.disease).label, c.source].join(' ').toLowerCase();
+        const hay = [c.code, c.name, c.intervention, p.name, p.short, countryOf(c.country).name, ...c.districts, diseasesOf(c).map((x) => diseaseOf(x).label).join(' '), c.source].join(' ').toLowerCase();
         if (!hay.includes(n)) return false;
       }
       return true;
@@ -155,7 +157,7 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
     if (sources.length && !sources.includes(c.source)) return false;
     if (n) {
       const p = partnerOf(c.partner);
-      const hay = [c.code, c.name, c.intervention, p.name, p.short, countryOf(c.country).name, ...c.districts, diseaseOf(c.disease).label, c.source].join(' ').toLowerCase();
+      const hay = [c.code, c.name, c.intervention, p.name, p.short, countryOf(c.country).name, ...c.districts, diseasesOf(c).map((x) => diseaseOf(x).label).join(' '), c.source].join(' ').toLowerCase();
       if (!hay.includes(n)) return false;
     }
     return true;
@@ -263,7 +265,7 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
         </a>
         <div className="hcal-search">
           <Ico name="search" size={18} />
-          <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search campaigns, partners or places" aria-label="Search campaigns, partners or places" />
+          <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search campaigns, partners or boundaries" aria-label="Search campaigns, partners or boundaries" />
           {!q && <kbd aria-hidden>Ctrl K</kbd>}
         </div>
       </header>}
@@ -311,7 +313,7 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
                     <span className="hcal-chk-box" aria-hidden>{!dz.length && <Ico name="check" size={12} />}</span>
                     All diseases
                   </button>
-                  {DISEASES.filter((d) => mineAll.some((c) => c.disease === d.key)).map((d) => {
+                  {DISEASES.filter((d) => mineAll.some((c) => hasDisease(c, d.key))).map((d) => {
                     const on = dz.includes(d.key);
                     return (
                       <button key={d.key} type="button" className={`hcal-chk${on ? ' is-on' : ''}`} aria-pressed={on}
@@ -319,12 +321,12 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
                           const next = on ? dz.filter((x) => x !== d.key) : [...dz, d.key];
                           setDz(next);
                           // Campaign types follow the diseases: drop types that no longer belong.
-                          if (next.length) setKd(kd.filter((k) => mineAll.some((c) => next.includes(c.disease) && kindOf(c) === k)));
+                          if (next.length) setKd(kd.filter((k) => mineAll.some((c) => diseasesOf(c).some((x) => next.includes(x)) && kindOf(c) === k)));
                         }}>
                         <span className="hcal-chk-box" aria-hidden>{on && <Ico name="check" size={12} />}</span>
                         <i className="hcal-chk-sw" style={{ background: d.colour }} aria-hidden />
-                        {d.short}
-                        <span className="hcal-chk-n"><span aria-hidden>- </span>{base.filter((c) => c.disease === d.key).length}</span>
+                        {/* Name and count in one run of text, so a long name wraps like a sentence. */}
+                        <span className="hcal-chk-t">{d.short} <span className="hcal-chk-n"><span aria-hidden>- </span>{plural(base.filter((c) => hasDisease(c, d.key)).length, 'campaign')}</span></span>
                       </button>
                     );
                   })}
@@ -334,7 +336,7 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
                 <h3 className="hcal-dd-label" id="hcal-kd-l">Campaign Type</h3>
                 <div className="hcal-country-ms hcal-type-ms">
                   {(() => {
-                    const typeOpts = [...new Set(mineAll.filter((c) => !dz.length || dz.includes(c.disease)).map(kindOf))].sort().map((k) => ({ code: k, name: k }));
+                    const typeOpts = [...new Set(mineAll.filter((c) => !dz.length || diseasesOf(c).some((x) => dz.includes(x))).map(kindOf))].sort().map((k) => ({ code: k, name: k }));
                     return (
                       <MultiSelectDropdown key={dz.join(',')} options={typeOpts} optionsKey="name" chipsKey="name" isSearchable disablePortal
                         selected={typeOpts.filter((o) => kd.includes(o.code))} defaultLabel="All campaign types"
@@ -346,11 +348,11 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
                 </div>
               </section>
               <section className="hcal-side-sec hcal-side-dd">
-                <MsFilter label="Organisation" allLabel="All organisations" value={partners} onChange={setPartners}
+                <MsFilter label="Organisation Running the Campaign" allLabel="All organisations" value={partners} onChange={setPartners}
                   options={PARTNERS.filter((p) => mineAll.some((c) => c.partner === p.id)).map((p) => ({ code: p.id, name: p.name }))} />
               </section>
               <section className="hcal-side-sec hcal-side-dd">
-                <MsFilter label="Campaign Platform" allLabel="All platforms" value={sources} onChange={(v) => setSources(v as Source[])}
+                <MsFilter label="Platform Used" allLabel="All platforms" value={sources} onChange={(v) => setSources(v as Source[])}
                   options={SOURCES.filter((src) => mineAll.some((c) => c.source === src)).map((src) => ({ code: src, name: sourceLabel(src) }))} />
               </section>
             </>
@@ -466,15 +468,15 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
           </div>
 
           {!emb && <div className="hcal-diseases" role="group" aria-label="Disease">
-            {(['all', ...DISEASES.filter((d) => !emb || mineAll.some((c) => c.disease === d.key)).map((d) => d.key)] as (DiseaseKey | 'all')[]).map((k) => {
+            {(['all', ...DISEASES.filter((d) => !emb || mineAll.some((c) => hasDisease(c, d.key))).map((d) => d.key)] as (DiseaseKey | 'all')[]).map((k) => {
               const d = k === 'all' ? null : diseaseOf(k);
-              const n = k === 'all' ? base.length : base.filter((c) => c.disease === k).length;
+              const n = k === 'all' ? base.length : base.filter((c) => hasDisease(c, k)).length;
               return (
                 <button key={k} type="button" aria-pressed={tab === k} className={`hcal-pill${tab === k ? ' is-on' : ''}`}
                   style={{ '--c': d?.colour ?? '#0B4B66', '--t': d?.tint ?? '#E7F0F4' } as CSSProperties} onClick={() => setTab(k)}>
                   <DiseaseIcon k={k} size={16} />
                   {d ? d.short : 'All'}
-                  <span className="hcal-pill-n">{n}</span>
+                  <span className="hcal-pill-n">- {plural(n, 'campaign')}</span>
                 </button>
               );
             })}
@@ -899,6 +901,9 @@ function YearView({ year, today, list, onDay }: { year: number; today: number; l
   const level = (n: number) => (n === 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4);
   return (
     <div className="hcal-year">
+      <div className="hcal-heat-key is-top" aria-hidden>
+        Fewer <i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" /> More campaigns running
+      </div>
       <div className="hcal-year-grid">
         {MONTHS.map((name, m) => {
           const first = mk(year, m, 1), last = mk(year, m + 1, 0);
@@ -928,9 +933,6 @@ function YearView({ year, today, list, onDay }: { year: number; today: number; l
             </div>
           );
         })}
-      </div>
-      <div className="hcal-heat-key" aria-hidden>
-        Fewer <i className="l1" /><i className="l2" /><i className="l3" /><i className="l4" /> More campaigns running
       </div>
     </div>
   );
@@ -1078,9 +1080,9 @@ function HoverCard({ c, x, y, today }: { c: Campaign; x: number; y: number; toda
     <div className="hcal-hover" role="tooltip" style={{ left, width: W, top: below ? y + 16 : undefined, bottom: below ? undefined : window.innerHeight - y + 16, '--c': d.colour } as CSSProperties}>
       <div className="hcal-hover-top"><Logo id={c.partner} size="md" /><span className="hcal-hover-when">{when}</span></div>
       <strong>{kindOf(c)}</strong>
-      <span>{d.short}{c.intervention ? ` · ${c.intervention}` : ''}</span>
+      <span>{diseasesOf(c).map((x) => diseaseOf(x).short).join(', ')}{c.intervention ? ` · ${c.intervention}` : ''}</span>
       <span>{fmtRange(sp.start, sp.end)}{c.rounds.length > 1 ? ` · ${c.rounds.length} rounds` : ''}</span>
-      <span className="hcal-muted">{c.districts.join(', ')}, {countryOf(c.country).name}</span>
+      <span className="hcal-muted">{countryOf(c.country).name}</span>
       <SourceTag s={c.source} />
     </div>
   );
@@ -1133,7 +1135,7 @@ export function Details({ c, today, closeRef, onClose, onIcs, onToast }: {
     <aside className="hcal-details" role="dialog" aria-modal="true" aria-labelledby="hcal-details-title" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}
       onKeyDown={(e) => { if (e.key === 'Escape' && (calOpen || follow === 'form')) { e.stopPropagation(); setCalOpen(false); if (follow === 'form') setFollow('idle'); } }}>
       <div className="hcal-details-head">
-        <span className="hcal-details-kicker"><DiseaseIcon k={c.disease} size={16} /> {d.label}</span>
+        <span className="hcal-details-kicker"><DiseaseIcon k={c.disease} size={16} /> {diseasesOf(c).map((x) => diseaseOf(x).label).join(', ')}</span>
         <button ref={closeRef} type="button" className="hcal-icon" onClick={onClose} aria-label="Close"><Ico name="close" /></button>
       </div>
 

@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { COUNTRIES, DISEASES, countryOf, diseaseOf, fmt, fmtRange, toDay, todayDay, type DiseaseKey } from './data';
 import { loadMy, nowStamp, platformOf, saveMy, type MyCampaign, type MyData } from '../setup/myStore';
 import { PlatformMark } from '../setup/Connect';
-import { DEMO_ACCOUNT, LANGUAGES, USE_OPTIONS } from '../setup/steps';
+import { DEMO_ACCOUNT, LANGUAGES } from '../setup/steps';
 import './my.css';
 
 /**
@@ -99,9 +99,11 @@ export function MyCampaigns() {
           <div className="my-live" role="status">
             <span className="my-live-dot" aria-hidden="true" />
             <div>
-              <strong>Your campaign is live</strong>
+              <strong>Your campaign is on the calendar</strong>
               <p>People can now see {newOne.name} on the calendar and follow it for updates.</p>
               {newOne.emailed?.length ? <p>We emailed {newOne.emailed.join(' and ')} about the overlap, so you can plan together.</p> : null}
+              <Button className="my-live-go" label="See It on the Calendar" variation="primary" size="medium"
+                onClick={() => { sessionStorage.setItem('hcc-leave', '1'); sessionStorage.setItem('hcc-goto', newOne.start); window.location.hash = `#/view/country/${newOne.country}`; }} />
             </div>
             <button type="button" className="my-live-close" aria-label="Dismiss" onClick={() => { setFresh(''); window.history.replaceState(null, '', '#/my'); }}>
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
@@ -136,7 +138,7 @@ export function MyCampaigns() {
                 <li key={c.id}>
                   <div className="my-card" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}>
                     <span className="my-card-band">
-                      <span className="my-card-disease">{d.label}</span>
+                      <span className="my-card-disease">{[c.disease, ...(c.also ?? [])].map((k) => diseaseOf(k).label).join(', ')}</span>
                       <span className={`my-pill is-${st.toLowerCase()}`}>{st === 'Ongoing' && <i aria-hidden="true" />}{st}</span>
                     </span>
                     <span className="my-card-body">
@@ -169,14 +171,13 @@ export function MyCampaigns() {
               </thead>
               <tbody>
                 {campaigns.map((c) => {
-                  const d = diseaseOf(c.disease);
                   const st = statusOf(c, today);
                   const pf = platformOf(c.platform);
                   return (
                     <tr key={c.id}>
                       <th scope="row">
                         <span className="my-t-name">{c.name}</span>
-                        <span className="my-t-dz" style={{ '--c': d.colour, '--t': d.tint } as CSSProperties}>{d.short}</span>
+                        {[c.disease, ...(c.also ?? [])].map((k) => { const x = diseaseOf(k); return <span key={k} className="my-t-dz" style={{ '--c': x.colour, '--t': x.tint } as CSSProperties}>{x.short}</span>; })}
                       </th>
                       <td>{countryOf(c.country).name}</td>
                       <td>{fmtRange(toDay(c.start), toDay(c.end))}</td>
@@ -239,7 +240,7 @@ function EditDialog({ c, reason, onCancel, onSave }: { c: MyCampaign; reason: st
     if (d.disease !== c.disease) changes.push(`Changed the disease from ${diseaseOf(c.disease).label} to ${diseaseOf(d.disease).label}`);
     if (d.start !== c.start) changes.push(`Changed the start date from ${fmt(toDay(c.start))} to ${fmt(toDay(d.start))}`);
     if (d.end !== c.end) changes.push(`Changed the end date from ${fmt(toDay(c.end))} to ${fmt(toDay(d.end))}`);
-    if (d.places.trim() !== c.places) changes.push(`Changed the districts or regions from ${c.places} to ${d.places.trim()}`);
+    if (d.places.trim() !== c.places) changes.push(`Changed the boundaries from ${c.places} to ${d.places.trim()}`);
     if (!changes.length) return onCancel();
     onSave({ ...c, ...d, name: d.name.trim(), places: d.places.trim() }, reason ? [...changes, `Reason: ${reason}`] : changes);
   };
@@ -282,7 +283,7 @@ function EditDialog({ c, reason, onCancel, onSave }: { c: MyCampaign; reason: st
             <input id={`${uid}-e`} type="date" className="my-input" value={d.end} min={d.start} onChange={(e) => setD({ ...d, end: e.target.value })} />
           </div>
         </div>
-        <label htmlFor={`${uid}-p`}>Districts or regions</label>
+        <label htmlFor={`${uid}-p`}>Boundaries</label>
         <input id={`${uid}-p`} className="my-input" value={d.places} onChange={(e) => setD({ ...d, places: e.target.value })} />
         <div className="rs-acts">
           <Button label="Cancel" variation="secondary" size="medium" onClick={onCancel} />
@@ -457,7 +458,7 @@ export function ProfilePage() {
             <div><dt>Your name</dt><dd>{profile.name || 'Not given'}</dd></div>
             <div><dt>Email</dt><dd>{profile.email || DEMO_ACCOUNT.email}</dd></div>
             <div><dt>Language</dt><dd>{LANGUAGES.find((l) => l.value === (profile.language || 'en'))?.label}</dd></div>
-            <div><dt>What you use the calendar for</dt><dd>{profile.uses?.length ? profile.uses.map((u) => USE_OPTIONS.find((o) => o.value === u)?.label ?? u).join(', ') : 'Not given'}</dd></div>
+            <div><dt>Country</dt><dd>{profile.country ? countryOf(profile.country).name : 'Not given'}</dd></div>
           </dl>
         </section>
       </main>

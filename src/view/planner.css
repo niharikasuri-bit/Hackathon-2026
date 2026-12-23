@@ -627,3 +627,87 @@
 .pl .hcal-country-ms .digit-button-default { border-color: #a33e0b !important; }
 .pl .hcal-country-ms .digit-button-default h2 { color: #a33e0b !important; }
 .pl .hcal-chipset .hcal-chk-n { margin-left: -4px; font-size: 14px; }
+
+/* Kalenda docked bottom right: the panel takes the launcher's place (launcher hides while open),
+   full height below the header, header and question box fixed, messages scroll between them */
+.pl-assist-open[hidden] { display: none; }
+.pl .pl-ask { display: flex; flex-direction: column; width: min(400px, calc(100vw - 48px)); height: min(640px, calc(100vh - 60px - 48px)); padding: 0; overflow: hidden; }
+.pl .pl-ask-head { flex: none; margin: 0; padding: 14px 12px 14px 16px; border-bottom: 1px solid #e5e5e5; }
+.pl .pl-chat { flex: 1 1 auto; max-height: none; min-height: 0; margin: 0; padding: 16px; }
+.pl .pl-ask-row { flex: none; padding: 12px 16px 16px; border-top: 1px solid #e5e5e5; background: #fff; }
+
+/* ---------------- Kalenda v2: header tools, answer cards, feedback row, mic and send ---------------- */
+.pl .kl-head { gap: 8px; align-items: center; }
+.pl .kl-who { min-width: 0; flex: 1; }
+.pl .kl .pl-ask-role { font-size: 13px; line-height: 1.3; }
+.pl .kl-lang { position: relative; display: inline-flex; align-items: center; flex: none; }
+.pl .kl-lang select { appearance: none; height: 32px; padding: 0 24px 0 10px; border: 1px solid #d6d5d4; border-radius: 4px; background: #fff; font: 500 13px Roboto, sans-serif; color: #363636; cursor: pointer; }
+.pl .kl-lang svg { position: absolute; right: 6px; pointer-events: none; color: #505a5f; }
+.pl .kl-lang select:focus-visible { outline: 2px solid #0b4b66; outline-offset: 1px; }
+.pl .kl-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 4px; background: none; color: #505a5f; cursor: pointer; }
+.pl .kl-icon:hover { background: #f3f3f3; }
+.pl .kl-icon:focus-visible { outline: 2px solid #0b4b66; outline-offset: 1px; }
+.pl .kl-chat { gap: 10px; }
+.pl .kl-msg { max-width: 88%; margin: 0; padding: 10px 12px; font-size: 14px; line-height: 1.4; animation: pl-pop .25s ease-out; }
+.pl .kl-msg.is-bot { align-self: flex-start; border-radius: 4px 12px 12px 12px; background: #f3f3f3; color: #363636; }
+.pl .kl-msg.is-me { align-self: flex-end; border-radius: 12px 4px 12px 12px; background: #c84c0e; color: #fff; }
+.pl .kl-answer { display: flex; flex-direction: column; gap: 8px; }
+.pl .kl-card { border: 1px solid #d6d5d4; border-radius: 8px; background: #fff; overflow: hidden; }
+.pl .kl-card-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #f3f3f3; border-bottom: 1px solid #e5e5e5; font-size: 13px; color: #505a5f; }
+.pl .kl-card-head strong { color: #363636; font-weight: 700; }
+.pl .kl-days, .pl .kl-days ul, .pl .kl-orgs { list-style: none; margin: 0; padding: 0; }
+.pl .kl-days > li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e5e5e5; }
+.pl .kl-date { display: flex; flex-direction: column; font-size: 12px; color: #505a5f; }
+.pl .kl-date strong { font-size: 14px; color: #0b4b66; font-weight: 700; }
+.pl .kl-days ul { display: flex; flex-direction: column; gap: 10px; }
+.pl .kl-days ul li { display: flex; gap: 8px; align-items: flex-start; }
+.pl .kl-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; }
+.pl .kl-days ul li > span:last-child { display: flex; flex-direction: column; font-size: 12px; color: #505a5f; }
+.pl .kl-days ul li strong { font-size: 14px; font-weight: 700; color: #363636; }
+.pl .kl-orgs li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #363636; }
+.pl .kl-orgs li span:last-child { color: #505a5f; font-size: 13px; white-space: nowrap; }
+.pl .kl-all { display: flex; align-items: center; gap: 4px; width: 100%; padding: 10px 12px; border: 0; background: #fff; font: 500 14px Roboto, sans-serif; color: #a33e0b; text-align: left; cursor: pointer; }
+.pl .kl-all:hover { background: #fbeee8; }
+.pl .kl-all:focus-visible { outline: 2px solid #0b4b66; outline-offset: -2px; }
+.pl .kl-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl .kl-checked { padding: 0; border: 0; background: none; font: 400 12px Roboto, sans-serif; color: #0b4b66; text-decoration: underline; cursor: pointer; }
+.pl .kl-checked:focus-visible { outline: 2px solid #0b4b66; outline-offset: 2px; }
+.pl .kl-tools-end { display: inline-flex; gap: 2px; }
+.pl .kl-tool { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 4px; background: none; color: #505a5f; cursor: pointer; }
+.pl .kl-tool:hover { background: #f3f3f3; color: #363636; }
+.pl .kl-tool.is-on { color: #c84c0e; }
+.pl .kl-tool:focus-visible { outline: 2px solid #0b4b66; outline-offset: 1px; }
+.pl .kl-checked-text, .pl .kl-thanks { margin: 0; font-size: 12px; line-height: 1.4; color: #505a5f; }
+.pl .kl-ask-row { flex: none; display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid #e5e5e5; background: #fff; }
+.pl .kl-field { position: relative; flex: 1; min-width: 0; }
+.pl .kl-field input { width: 100%; height: 44px; padding: 0 44px 0 12px; border: 1px solid #c84c0e; border-radius: 4px; background: #fff; font: 400 16px Roboto, sans-serif; color: #363636; }
+.pl .kl-field input::placeholder { color: #707070; }
+.pl .kl-field input:focus { outline: 2px solid #0b4b66; outline-offset: 1px; }
+.pl .kl-mic { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 4px; background: none; color: #505a5f; cursor: pointer; }
+.pl .kl-mic:hover { background: #f3f3f3; }
+.pl .kl-mic.is-on { color: #c84c0e; background: #fbeee8; }
+.pl .kl-mic:focus-visible { outline: 2px solid #0b4b66; outline-offset: 1px; }
+.pl .kl-send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 4px; background: #c84c0e; color: #fff; cursor: pointer; }
+.pl .kl-send:hover { background: #a33e0b; }
+.pl .kl-send.is-empty { background: #eea67f; }
+.pl .kl-send:focus-visible { outline: 2px solid #0b4b66; outline-offset: 2px; }
+.pl .kl-listen { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: 4px; background: none; font: 500 14px Roboto, sans-serif; color: #0b4b66; cursor: pointer; }
+.pl .kl-listen:hover { background: #f3f3f3; }
+.pl .kl-listen:focus-visible { outline: 2px solid #0b4b66; outline-offset: 1px; }
+/* Kalenda: Listen in DIGIT orange, question chips in blue */
+.pl .kl-listen { color: #c84c0e; }
+.pl .kl-listen:hover { background: #fbeee8; }
+.pl .pl-suggest button { border-color: #0b4b66; color: #0b4b66 !important; }
+.pl .pl-suggest button:hover { background: #e8f0f3; }
+/* Kalenda: reading aloud */
+.pl .kl-msg.is-reading { background: #fbeee8; box-shadow: inset 3px 0 0 #c84c0e; }
+.pl .kl-word { background: #c84c0e; color: #fff; border-radius: 2px; padding: 0 1px; }
+/* Kalenda: "All N campaigns" as a small DIGIT secondary button, 24px high */
+.pl .kl-all { width: auto; height: 24px; margin: 10px 12px; padding: 0 8px; gap: 4px; border: 1px solid #c84c0e; border-radius: 0; background: #fff; font: 500 14px/1 Roboto, sans-serif; color: #c84c0e; }
+.pl .kl-all:hover { background: #fff; box-shadow: inset 0 -2px 0 #c84c0e; }
+.pl .kl-all:focus-visible { outline: 2px solid #0b4b66; outline-offset: 2px; }
+.pl .kl-listen:hover { color: #a33e0b; }
+/* Disease chips: name and count wrap together as text, left aligned */
+.pl .hcal-chk-t { min-width: 0; text-align: left; line-height: 1.35; }
+.pl .hcal-chipset .hcal-chk-t .hcal-chk-n { margin-left: 0; font-size: inherit; color: inherit; }
+.pl .pl-assist .pl-assist-open { font: 700 16px 'Roboto', sans-serif; }

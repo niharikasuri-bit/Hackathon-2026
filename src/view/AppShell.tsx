@@ -38,7 +38,12 @@ export function AppShell({ page, children }: { page: ShellPage; children: ReactN
     return () => window.removeEventListener('hcc-my-change', on);
   }, []);
   const org = profile.org.trim() || 'My organisation';
-  const unread = useMemo(() => updatesFor().filter((u) => u.unread).length, []);
+  const [unread, setUnread] = useState(() => updatesFor().filter((u) => u.unread).length);
+  useEffect(() => {
+    const on = () => setUnread(updatesFor().filter((u) => u.unread).length);
+    window.addEventListener('hcc-read', on);
+    return () => window.removeEventListener('hcc-read', on);
+  }, []);
   return (
     <div className="sh cs" onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a[href^="#/view"]')) sessionStorage.setItem('hcc-leave', '1'); }}>
       <a className="sh-skip" href="#main">Skip to main content</a>
@@ -87,6 +92,10 @@ export function AppShell({ page, children }: { page: ShellPage; children: ReactN
           </main>
         </div>
       </div>
+      {/* Kalenda sits in the same place on every signed-in page */}
+      <div className="pl cs-assist">
+        <Assistant country={profile.country || loadMy().campaigns[0]?.country || null} />
+      </div>
     </div>
   );
 }
@@ -118,7 +127,9 @@ function updatesFor(): Update[] {
     const c = ended[0];
     out.push({ id: 'u4', kind: 'done', c, when: '4 days ago', unread: false, text: `${kindOf(c)} in ${where(c)} by ${by(c)} has finished.` });
   }
-  return out;
+  // "Mark All as Read" is remembered, so the bell and the list agree after it.
+  const read = localStorage.getItem('hcc-read') === '1';
+  return read ? out.map((u) => ({ ...u, unread: false })) : out;
 }
 
 const UPDATE_LABEL: Record<Update['kind'], string> = { starts: 'Starting soon', changed: 'Dates changed', new: 'New campaign', done: 'Finished' };
@@ -222,6 +233,11 @@ export function CalHome() {
   const my = loadMy();
   const first = (my.profile.name.trim().split(/\s+/)[0] || 'there');
   const [updates, setUpdates] = useState(updatesFor);
+  const markAllRead = () => {
+    localStorage.setItem('hcc-read', '1');
+    setUpdates(updates.map((u) => ({ ...u, unread: false })));
+    window.dispatchEvent(new Event('hcc-read'));
+  };
   const unread = updates.filter((u) => u.unread).length;
   const mine = my.campaigns;
   const today = useMemo(() => todayDay(), []);
@@ -257,14 +273,12 @@ export function CalHome() {
   }, []);
 
   const now = new Date();
-  const dateLine = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
   return (
     <div className="cs-home hm hw">
       <header className="pk-head hw-head">
-        <p className="hw-day">{dateLine}</p>
         <h1 ref={h1} tabIndex={-1}>{hello}, {first}</h1>
         <p>See every health campaign on one calendar, add your own, and keep up with the ones you follow.</p>
       </header>
@@ -273,14 +287,14 @@ export function CalHome() {
       <section className="hw-find" aria-labelledby={`${uid}-f`}>
         <FindArt />
         <div className="hw-find-text">
-          <h2 id={`${uid}-f`}>See campaigns in a country</h2>
-          <p>Choose a country to open its campaign calendar.</p>
+          <h2 id={`${uid}-f`}>See health campaigns running in a country</h2>
+          <p>Choose a country to see the health campaigns running there and when they run.</p>
         </div>
         <div className="pl hw-find-dd">
           <span className="hw-find-ic" aria-hidden="true"><Icon name="Search" size={22} /></span>
           <Dropdown option={COUNTRY_OPTIONS} optionKey="name" selected={undefined} placeholder="Type a country name"
             select={(o: { code: string }) => { sessionStorage.setItem('hcc-leave', '1'); window.location.hash = `#/view/country/${o.code}`; }}
-            isSearchable ariaLabel="See campaigns in a country" t={(x: string) => x} />
+            isSearchable ariaLabel="See health campaigns running in a country" t={(x: string) => x} />
         </div>
       </section>
 
@@ -302,7 +316,7 @@ export function CalHome() {
           
           <li className="is-green">
             <a href="#hw-same" onClick={jump('hw-same')}>
-              <span className="hw-m-l">Same days as yours</span>
+              <span className="hw-m-l">At the same time as yours</span>
               <strong>{together.length}</strong>
               <span className={`hw-m-t${together.length ? ' is-green' : ''}`}><Icon name="AccountTree" size={16} />{together.length ? 'Chances to deliver together' : 'None right now'}</span>
             </a>
@@ -410,12 +424,10 @@ export function CalHome() {
               ))}
             </ul>
           </div>
-          {unread > 0 && (
-            <footer className="hw-foot">
-              <Button variation="secondary" size="medium" label="Mark All as Read"
-                onClick={() => { setUpdates(updates.map((u) => ({ ...u, unread: false }))); requestAnimationFrame(() => document.getElementById('cs-updates')?.focus()); }} />
-            </footer>
-          )}
+          {/* Clears the new labels and the bell count; the button always stays. */}
+          <footer className="hw-foot">
+            <Button variation="secondary" size="medium" label="Mark All as Read" onClick={markAllRead} />
+          </footer>
         </section>
 
       </div>
@@ -448,10 +460,6 @@ export function CalHome() {
         )}
       </section>
 
-      <div className="pl cs-assist">
-        <Assistant country={null}
-          notYet="I am not connected yet, so I cannot answer that. For now, type a country under Where to open its campaign calendar." />
-      </div>
     </div>
   );
 }
