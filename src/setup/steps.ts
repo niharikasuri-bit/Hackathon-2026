@@ -21,8 +21,10 @@ export type Answers = {
   /** DIGIT Campaign Calendar: what kind of organisation, and what they will use the calendar for. */
   orgType: string;
   uses: string[];
-  /** The country the organisation is based in; Home shows the campaigns there. */
+  /** The first country the organisation runs campaigns in; Home shows the campaigns there. */
   country: string;
+  /** Every country the organisation runs campaigns in. */
+  countries: string[];
   /** The chosen first part of the account link; empty means made from the account name. */
   link: string;
 };
@@ -40,6 +42,7 @@ export const EMPTY_ANSWERS: Answers = {
   orgType: '',
   uses: [],
   country: '',
+  countries: [],
   link: '',
 };
 

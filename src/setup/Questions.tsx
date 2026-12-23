@@ -25,9 +25,11 @@ type GroupKey = 'org' | 'logo' | 'uses' | 'country' | 'about' | 'account' | 'pro
 export const GROUPS: { key: GroupKey; optional?: boolean }[] = [
   { key: 'about' },
   { key: 'org' },
-  { key: 'logo', optional: true },
   { key: 'country' },
+  { key: 'logo', optional: true },
 ];
+
+const COUNTRY_OPTS = [...COUNTRIES].sort((x, y) => x.name.localeCompare(y.name)).map((c) => ({ code: c.code, name: c.name }));
 
 const ORANGE = '#C84C0E';
 const ORANGE_BG = '#FBEEE8';
@@ -287,28 +289,39 @@ function UsesArt({ a }: { a: Answers }) {
   );
 }
 
-/** A globe with a pin dropping on it; the label card shows the country once it is picked. */
+/** A map with a pin on the chosen country, and a "coming up" notice for a campaign there. */
 function CountryArt({ a }: { a: Answers }) {
   const name = a.country ? countryOf(a.country).name : '';
+  const on = !!name;
   return (
     <svg viewBox="0 0 360 360" className="qz-art" aria-hidden="true" fontFamily="Roboto, sans-serif">
       <circle cx={180} cy={190} r={150} fill={GREY_2} />
-      <g transform="translate(180 205)">
-        <circle r={96} fill="#FFFFFF" stroke={DEVICE} strokeWidth={2.4} />
-        <ellipse rx={96} ry={34} fill="none" stroke={GREY} strokeWidth={2} />
-        <ellipse rx={40} ry={96} fill="none" stroke={GREY} strokeWidth={2} />
-        <path d="M-96 0 H96 M0 -96 V96" stroke={GREY} strokeWidth={2} />
-        <path d="M-58 -58 C-40 -70 -14 -66 -6 -50 C2 -34 -18 -26 -10 -10 C-2 6 -26 14 -40 4 C-54 -6 -70 -20 -58 -58 Z" fill={name ? ORANGE_BG : GREY} stroke={name ? ORANGE : '#C9C9C9'} strokeWidth={1.6} />
-        <path d="M10 -8 C26 -22 52 -18 60 0 C70 22 56 52 36 62 C20 70 8 52 14 34 C18 20 0 8 10 -8 Z" fill={GREY} stroke="#C9C9C9" strokeWidth={1.6} />
+      {/* the map board */}
+      <rect x={44} y={110} width={186} height={150} rx={10} fill="#FFFFFF" stroke={DEVICE} strokeWidth={2.4} />
+      <path d="M96 128 C122 118 160 122 178 136 C196 150 200 170 192 188 C184 208 168 216 158 234 C150 246 132 244 128 230 C124 214 106 208 96 194 C84 178 72 164 76 148 C78 138 86 132 96 128 Z"
+        fill={on ? ORANGE_BG : GREY} stroke={on ? ORANGE : '#C9C9C9'} strokeWidth={1.8} />
+      <path d="M137 260 V304 M117 304 H157" stroke={DEVICE} strokeWidth={2.4} strokeLinecap="round" />
+      <g transform="translate(136 196)">
+        <path d="M0 0 C-10 -14 -14 -20 -14 -27 A14 14 0 1 1 14 -27 C14 -20 10 -14 0 0 Z" fill={on ? ORANGE : '#B1B4B6'} />
+        <circle cx={0} cy={-27} r={5} fill="#FFFFFF" />
       </g>
-      <g className={name ? 'qz-pin is-on' : 'qz-pin'} transform={`translate(${name ? 152 : 180} ${name ? 150 : 96})`}>
-        <ellipse cx={0} cy={2} rx={10} ry={3.5} fill="#000000" opacity={0.15} />
-        <path d="M0 0 C-16 -22 -22 -32 -22 -42 A22 22 0 1 1 22 -42 C22 -32 16 -22 0 0 Z" fill={name ? ORANGE : '#B1B4B6'} />
-        <circle cx={0} cy={-42} r={8} fill="#FFFFFF" />
+      {/* the country tag */}
+      <g transform="translate(76 70)">
+        <rect width={124} height={30} rx={6} fill="#FFFFFF" stroke={on ? ORANGE : GREY} strokeWidth={2} />
+        <text x={62} y={20} textAnchor="middle" fontSize={13} fontWeight={700} fill={on ? TEAL : '#9A9A9A'}>{name ? (name.length > 15 ? `${name.slice(0, 14)}…` : name) : 'Your country'}</text>
       </g>
-      <g transform="translate(196 74)">
-        <rect width={140} height={40} rx={8} fill="#FFFFFF" stroke={name ? ORANGE : GREY} strokeWidth={2} />
-        <text x={70} y={26} textAnchor="middle" fontSize={15} fontWeight={700} fill={name ? TEAL : '#9A9A9A'}>{name || 'Your country'}</text>
+      {/* a campaign coming up: the notice we send */}
+      <g transform="translate(214 72)" opacity={on ? 1 : 0.5}>
+        <rect width={128} height={74} rx={8} fill="#FFFFFF" stroke={on ? TEAL : GREY} strokeWidth={2} />
+        <circle cx={22} cy={22} r={12} fill={on ? TEAL : '#C9C9C9'} />
+        <path d="M22 14 a5 5 0 0 1 5 5 v4 l2 3 h-14 l2 -3 v-4 a5 5 0 0 1 5 -5 Z M20 28 h4 a2 2 0 0 1 -4 0 Z" fill="#FFFFFF" />
+        <rect x={42} y={15} width={70} height={6} rx={3} fill={on ? INK : '#D6D6D6'} opacity={on ? 0.8 : 1} />
+        <rect x={42} y={26} width={48} height={5} rx={2.5} fill="#D6D6D6" />
+        <rect x={14} y={46} width={100} height={16} rx={4} fill={on ? ORANGE_BG : GREY_2} />
+        <text x={64} y={58} textAnchor="middle" fontSize={10} fontWeight={700} fill={on ? '#A33E0B' : '#9A9A9A'}>Coming up</text>
+      </g>
+      <g transform="translate(286 330) scale(-1.6 1.6)">
+        <Figure shirt={TEAL} skin="#8D5524" hair={INK} pose="point" />
       </g>
       <Ground />
     </svg>
@@ -574,7 +587,7 @@ export function Questions({
       return requestAnimationFrame(() => document.getElementById(`${uid}-u0`)?.focus());
     }
     if (group.key === 'country' && !a.country) {
-      setErrors({ country: 'Choose your country' });
+      setErrors({ country: 'Choose a country' });
       return requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${CSS.escape(`${uid}-c0`)} input`)?.focus());
     }
     if (group.key === 'about' && !a.name.trim()) {
@@ -628,7 +641,7 @@ export function Questions({
     },
     logo: { title: 'Add your logo', lead: 'Help people recognise your campaigns at a glance.' },
     uses: { title: 'What do you want to use DIGIT Campaign Calendar for?', lead: 'Choose all that apply.' },
-    country: { title: 'Where is your organisation based?', lead: 'Choose the country you work in. Your home page shows the campaigns there.' },
+    country: { title: 'Where are you located?', lead: 'We use this to send you campaigns coming up in your country.' },
     about: { title: 'What should we call you?', lead: 'We filled this in from your Google account. Change it if you like.' },
     account: {
       title: 'What’s your account called?',
@@ -659,7 +672,7 @@ export function Questions({
   };
 
   const primary =
-    group.key === 'about' || group.key === 'org' || group.key === 'logo' ? 'Continue' : group.key === 'uses' || group.key === 'country' ? 'Finish' : group.key === 'team' ? (a.invites.trim() ? 'Send Invites and Finish' : 'Finish') : 'Continue';
+    q === GROUPS.length - 1 ? 'Finish' : group.key === 'about' || group.key === 'org' || group.key === 'logo' || group.key === 'country' ? 'Continue' : group.key === 'uses' ? 'Finish' : group.key === 'team' ? (a.invites.trim() ? 'Send Invites and Finish' : 'Finish') : 'Continue';
 
   return (
     <div className="sf su qz">
@@ -830,11 +843,11 @@ export function Questions({
                   <label id={`${uid}-country-l`}>Country<Req /></label>
                   <div id={`${uid}-c0`} aria-labelledby={`${uid}-country-l`} className="qz-type">
                     <Dropdown
-                      option={[...COUNTRIES].sort((x, y) => x.name.localeCompare(y.name)).map((c) => ({ code: c.code, name: c.name }))}
+                      option={COUNTRY_OPTS}
                       optionKey="name"
                       selected={a.country ? { code: a.country, name: countryOf(a.country).name } : undefined}
                       select={(o: { code: string }) => {
-                        update({ country: o.code });
+                        update({ country: o.code, countries: [o.code] });
                         setErrors((x) => ({ ...x, country: '' }));
                       }}
                       placeholder="Choose a country"

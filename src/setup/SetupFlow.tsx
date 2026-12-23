@@ -79,7 +79,7 @@ export function SetupFlow() {
         else {
           const done = patch ? { ...a, ...patch } : a;
           const my = loadMy();
-          saveMy({ ...my, profile: { name: done.name, org: done.org, orgType: done.orgType, logo: done.logo, email: DEMO_ACCOUNT.email, language: done.language, country: done.country } });
+          saveMy({ ...my, profile: { name: done.name, org: done.org, orgType: done.orgType, logo: done.logo, email: DEMO_ACCOUNT.email, language: done.language, country: done.countries[0] ?? done.country, countries: done.countries } });
           window.location.replace('#/add');
         }
       }}

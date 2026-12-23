@@ -255,13 +255,8 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
   // Where: the area picked, Level 1 down to Level 4
   const [picks, setPicks] = useState<string[][]>([]);
   const [matches, setMatches] = useState<Match[] | null>(null);
-  // After a message to the other team: a short note, then it goes; the campaign draft stays.
-  const [sentNote, setSentNote] = useState('');
-  useEffect(() => {
-    if (!sentNote) return;
-    const t = setTimeout(() => setSentNote(''), 5000);
-    return () => clearTimeout(t);
-  }, [sentNote]);
+  // After a message to the other team: a success popup; the campaign draft stays.
+  const [sentTo, setSentTo] = useState('');
   const result = useRef<HTMLParagraphElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -447,7 +442,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
   const err = (k: string) => errors[k] || undefined;
   const diseaseOpts: Opt[] = DISEASES.map((x) => ({ code: x.key, name: x.label }));
   // Campaign types follow the disease chosen above them.
-  const typeOpts: Opt[] = CAMPAIGN_TYPES.filter((x) => !d.disease || x.disease === d.disease || x.also?.includes(d.disease as DiseaseKey)).map((x) => ({ code: x.key, name: x.label }));
+  const typeOpts: Opt[] = CAMPAIGN_TYPES.filter((x) => x.key === 'co-delivery' || !d.disease || x.disease === d.disease || x.also?.includes(d.disease as DiseaseKey)).map((x) => ({ code: x.key, name: x.label }));
   /* Your campaign so far: shown from the second question on, and on Review. */
   // Every boundary ticked, at every level, added up.
   const areaCount = d.country ? picks.flat().length : 0;
@@ -668,7 +663,7 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
             <h2 id={`${uid}-coh`}>What is delivered for each disease?</h2>
             <p className="ac-box-lead">Choose the campaign type for each disease in this co-delivered campaign.</p>
             {allDz().map((k) => {
-              const opts: Opt[] = CAMPAIGN_TYPES.filter((x) => x.disease === k || x.also?.includes(k)).map((x) => ({ code: x.key, name: x.label }));
+              const opts: Opt[] = CAMPAIGN_TYPES.filter((x) => x.key !== 'co-delivery' && (x.disease === k || x.also?.includes(k))).map((x) => ({ code: x.key, name: x.label }));
               const key = k === d.disease ? 'type' : `type-${k}`;
               const cur = k === d.disease ? d.type : d.alsoType[k];
               return (
@@ -980,8 +975,18 @@ export function Connect({ headingRef, onBack }: { headingRef: RefObject<HTMLHead
       </main>
 
       {matches && <MatchAlert matches={matches} onEdit={() => setMatches(null)} onPublish={() => publish(true)}
-        onSent={(to) => { setMatches(null); setSentNote(`Message sent to ${to}. You can still publish your campaign while you wait for their reply.`); }} />}
-      {sentNote && <div className="hcal-toast my-toast" role="status">{sentNote}</div>}
+        onSent={(to) => { setMatches(null); setSentTo(to); }} />}
+      {sentTo && createPortal(
+        <PopUp className="ma-pop ma-ok" onClose={() => setSentTo('')} onOverlayClick={() => setSentTo('')}
+          footerChildren={[<Button key="add" variation="primary" label="Add My Campaign" onClick={() => { setSentTo(''); publish(true); }} />]}>
+          <div className="ma-ok-body" role="status">
+            <span className="ma-ok-ic" aria-hidden="true"><Icon name="CheckCircle" size={80} /></span>
+            <h2>Message Sent Successfully</h2>
+            <p>We sent your message to {sentTo} by email. In the meantime, you can add your campaign to the calendar.</p>
+          </div>
+        </PopUp>,
+        document.body,
+      )}
     </div>
   );
 }

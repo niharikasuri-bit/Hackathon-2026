@@ -243,9 +243,9 @@ export function CalHome() {
   const unread = updates.filter((u) => u.unread).length;
   const mine = my.campaigns;
   const today = useMemo(() => todayDay(), []);
-  // An organisation works in one country: the one in its profile, or else the country of its first campaign.
-  const homeC = my.profile.country || mine[0]?.country || '';
-  const myCountries = homeC ? [homeC] : [];
+  // The countries from the profile (first one leads), or else the country of the first campaign.
+  const homeC = my.profile.countries?.[0] || my.profile.country || mine[0]?.country || '';
+  const myCountries = my.profile.countries?.length ? my.profile.countries : homeC ? [homeC] : [];
   const comingAll = CAMPAIGNS.filter((c) => c.partner !== 'mine' && span(c).end >= today && span(c).start <= today + 90 && (!myCountries.length || myCountries.includes(c.country)))
     .sort((a, b) => span(a).start - span(b).start);
     // Chances to work together: other organisations' campaigns on the same days as one of yours, in the same country.
@@ -334,7 +334,7 @@ export function CalHome() {
             <a href="#hw-other" onClick={jump('hw-other')}>
               <span className="hw-m-l">Other campaigns, next 3 months</span>
               <strong>{comingAll.length}</strong>
-              <span className="hw-m-t"><Icon name="Schedule" size={16} />{homeC ? `In ${countryOf(homeC).name}` : 'In all countries'}</span>
+              <span className="hw-m-t"><Icon name="Schedule" size={16} />{myCountries.length > 1 ? `In ${myCountries.length} countries` : homeC ? `In ${countryOf(homeC).name}` : 'In all countries'}</span>
             </a>
           </li>
         </ul>

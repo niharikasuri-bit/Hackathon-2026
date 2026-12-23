@@ -649,3 +649,4 @@
 .qz .gsi-mark.is-small svg { width: 18px; height: 18px; }
 .qz .gsi-note { margin: 16px 0 0; font-size: 14px; color: #505a5f; }
 .qz .gsi-account { justify-content: flex-start; } .qz .gsi-account .gsi-mark { margin-left: auto; }
+.qz-ms.is-empty .digit-multiselectdropdown-label, .qz-ms.is-empty .digit-multiselectdropdown-label p { color: #505a5f !important; }

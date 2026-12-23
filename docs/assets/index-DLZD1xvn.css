@@ -5429,6 +5429,7 @@ body, button, input, select, textarea, .digit-button-label { font-family: var(--
 .qz .gsi-mark.is-small svg { width: 18px; height: 18px; }
 .qz .gsi-note { margin: 16px 0 0; font-size: 14px; color: #505a5f; }
 .qz .gsi-account { justify-content: flex-start; } .qz .gsi-account .gsi-mark { margin-left: auto; }
+.qz-ms.is-empty .digit-multiselectdropdown-label, .qz-ms.is-empty .digit-multiselectdropdown-label p { color: #505a5f !important; }
 /* Health Campaign Calendar: public, view-only. DIGIT colours, Roboto. */
 
 .hcal {
@@ -7784,6 +7785,17 @@ fieldset.ac-ways > .ac-err { grid-column: 1 / -1; }
 .ma-pop.ma-side .ma-consent { position: sticky; bottom: -16px; z-index: 1; margin: 24px -24px -16px; padding: 16px 24px 12px; background: #fff; border-top: 1px solid #d6d5d4; }
 .ma-pop.ma-side .digit-popup-footer { border-top: 0 !important; box-shadow: none !important; padding-top: 4px; }
 .ma-pop.ma-side .digit-popup-children-wrap.with-shadow, .ma-pop.ma-side .digit-popup-footer.with-shadow { box-shadow: none !important; }
+/* Message sent: success popup */
+.ma-pop.ma-ok.digit-popup-wrapper { width: min(520px, calc(100vw - 32px)); }
+.ma-pop.ma-ok .ma-ok-body { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 8px 0 4px; }
+.ma-pop.ma-ok .ma-ok-ic { color: #00703c; display: grid; }
+.ma-pop.ma-ok .ma-ok-body h2 { margin: 8px 0 0; font: 700 24px/1.14 Roboto, sans-serif; color: #0b4b66; }
+.ma-pop.ma-ok .ma-ok-body p { margin: 0; font: 400 16px/1.37 Roboto, sans-serif; color: #505a5f; }
+.ma-pop.ma-ok .digit-popup-footer-buttons > button { width: 100%; }
+/* Message sent: the tick's top lines up with the cross */
+.ma-pop.ma-ok .digit-popup-header { position: relative; z-index: 1; }
+.ma-pop.ma-ok.digit-popup-wrapper .digit-popup-children-wrap { margin-top: -24px; padding-top: 12px !important; }
+.ma-pop.ma-ok .ma-ok-body { padding-top: 0; }
 /* Home, listing style (borrowed from the #/view2 explore page): white page, one rounded search,
    campaign cards with the country's outline, soft tinted numbers, rounded white cards. */
 
