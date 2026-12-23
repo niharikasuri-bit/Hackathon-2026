@@ -15,9 +15,10 @@ export const DISEASES: { key: DiseaseKey; label: string; short: string; colour: 
   { key: 'measles', label: 'Measles and rubella', short: 'Measles', colour: '#B4237A', tint: '#FBE9F3' },
   { key: 'malaria', label: 'Malaria', short: 'Malaria', colour: '#0F7B5F', tint: '#E3F4EE' },
   { key: 'ntd', label: 'Neglected tropical diseases', short: 'NTDs', colour: '#6B46A8', tint: '#F0EBF8' },
-  { key: 'vita', label: 'Vitamin A', short: 'Vitamin A', colour: '#9A5200', tint: '#FCF0E1' },
+  { key: 'vita', label: 'Vitamin A deficiency', short: 'Vitamin A deficiency', colour: '#9A5200', tint: '#FCF0E1' },
 ];
-export const diseaseOf = (k: DiseaseKey) => DISEASES.find((d) => d.key === k)!;
+// Campaigns saved earlier may carry a type that is no longer a disease: show them under 'Other'.
+export const diseaseOf = (k: DiseaseKey) => DISEASES.find((d) => d.key === k) ?? { key: k, label: 'Other', short: 'Other', colour: '#505A5F', tint: '#F3F3F3' };
 
 export type Partner = { id: string; name: string; short: string; colour: string; logo: string };
 const logo = (f: string) => `${import.meta.env.BASE_URL}partners/logo-${f}.png`;
@@ -93,6 +94,9 @@ const REPORTED: Record<string, Activity[]> = {
 };
 
 const ROWS: Row[] = [
+  ['NGA-2027 MDA for schistosomiasis', 'NGA', 'ntd', 'Praziquantel', 'undp', 'DHIS2', 'Planned', ['Kebbi', 'Niger'], [['2027-02-08', '2027-02-14']]],
+  ['KEN-2027 Immunisation week', 'KEN', 'measles', 'Routine vaccines catch-up', 'psi', 'CommCare', 'Planned', ['Turkana', 'Garissa'], [['2027-02-15', '2027-02-21']]],
+  ['ETH-2027 SMC with vitamin A', 'ETH', 'malaria', 'SMC and vitamin A together', 'mc', 'HCM Console', 'Planned', ['Amhara'], [['2027-01-25', '2027-01-30']]],
   ['NGA-2026-10 nOPV2 sNID', 'NGA', 'polio', 'nOPV2', 'crs', 'HCM Console', 'Confirmed', ['Kano', 'Borno'], [['2026-10-17', '2026-10-20'], ['2026-11-14', '2026-11-17']]],
   ['NGA-2027-01 nOPV2 sNID', 'NGA', 'polio', 'nOPV2', 'crs', 'HCM Console', 'Confirmed', ['Kano', 'Katsina', 'Sokoto'], [['2027-01-16', '2027-01-19'], ['2027-02-20', '2027-02-23']]],
   ['NGA-2027 MNCH week, vitamin A', 'NGA', 'vita', 'Vitamin A and deworming', 'chai', 'DHIS2', 'Planned', ['Kano', 'Katsina'], [['2027-01-18', '2027-01-22']]],
@@ -479,7 +483,10 @@ export function kindOf(c: Campaign) {
   if (i === 'Vitamin A and deworming') return 'Vitamin A and deworming';
   if (/Vitamin A/.test(i)) return 'Vitamin A supplementation';
   if (/Azithromycin/.test(i)) return 'Trachoma treatment';
+  if (i === 'Praziquantel') return 'Schistosomiasis treatment';
   if (/Praziquantel/.test(i) || /deworming/.test(i)) return 'Deworming';
+  if (/Routine vaccines/.test(i)) return 'Immunisation week';
+  if (i === 'SMC and vitamin A together') return 'SMC with vitamin A';
   if (i === 'Ivermectin') return 'River blindness treatment';
   if (/Ivermectin/.test(i)) return 'Medicine for river blindness and LF';
   return c.name;

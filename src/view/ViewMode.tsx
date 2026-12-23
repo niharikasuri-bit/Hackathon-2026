@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode, RefObject } from 'react';
-import { Button, Dropdown, Toggle } from '@egovernments/digit-ui-components';
+import { Button, MultiSelectDropdown, Toggle } from '@egovernments/digit-ui-components';
 import { LOGO } from '../logo';
 import {
   CAMPAIGNS, COUNTRIES, DISEASES, PARTNERS, SOURCES, countryOf, cyclesOf, diseaseOf, kindOf, download, fmt, fmtRange,
@@ -71,65 +71,21 @@ function Check({ on, onChange, children, count }: { on: boolean; onChange: () =>
     </label>
   );
 }
-
-/* A field that opens a checkbox list; picked items show as chips under it. */
-type PickItem = { id: string; name: string; icon: ReactNode; n: number };
-function MultiPick({ label, allLabel, items, value, onChange }: { label: string; allLabel: string; items: PickItem[]; value: string[]; onChange: (v: string[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const [term, setTerm] = useState('');
-  const wrap = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLButtonElement>(null);
-  const id = `hcal-mp-${label.replace(/\W+/g, '').toLowerCase()}`;
-  useEffect(() => {
-    if (!open) return;
-    const out = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); field.current?.focus(); } };
-    document.addEventListener('mousedown', out);
-    wrap.current?.addEventListener('keydown', key);
-    const w = wrap.current;
-    return () => { document.removeEventListener('mousedown', out); w?.removeEventListener('keydown', key); };
-  }, [open]);
-  useEffect(() => { if (!open) setTerm(''); }, [open]);
-  const found = items.filter((i) => i.name.toLowerCase().includes(term.trim().toLowerCase()));
-  const picked = items.filter((i) => value.includes(i.id));
-  const shown = picked.length === 0 ? allLabel : picked.length === 1 ? picked[0].name : `${picked.length} selected`;
+/** A filter on the DIGIT MultiSelectDropdown: search, tick, picks shown as chips with Clear All (as in attendance). */
+function MsFilter({ label, allLabel, options, value, onChange }: { label: string; allLabel: string; options: { code: string; name: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+  // The DIGIT dropdown searches and shows t(code), so codes are turned into their names.
+  const t = (x: string) => (x === 'NO_RESULTS_FOUND' ? 'No results found' : options.find((o) => o.code === x)?.name ?? x);
   return (
-    <div className="hcal-mp" ref={wrap}>
-      <h3 className="hcal-dd-label" id={`${id}-l`}>{label}</h3>
-      <div className="hcal-mp-box">
-      <button ref={field} type="button" className="hcal-mp-field" aria-expanded={open} aria-controls={id} aria-labelledby={`${id}-l ${id}-v`} onClick={() => setOpen(!open)}>
-        <span id={`${id}-v`} className="hcal-ellipsis">{shown}</span>
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M7 10l5 5 5-5z" /></svg>
-      </button>
-      {open && (
-        <div id={id} className="hcal-mp-list" role="group" aria-label={label}>
-          <div className="hcal-mp-search">
-            <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={`Search ${label.toLowerCase()}`} aria-label={`Search ${label.toLowerCase()}`} autoFocus />
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
-          </div>
-          {found.length === 0 && <p className="hcal-mp-none">No {label.toLowerCase()} matches “{term.trim()}”.</p>}
-          {found.map((i) => (
-            <Check key={i.id} on={value.includes(i.id)} onChange={() => onChange(value.includes(i.id) ? value.filter((x) => x !== i.id) : [...value, i.id])}>
-              {i.icon}
-              <span className="hcal-mp-text"><span className="hcal-ellipsis">{i.name}</span><small>{i.n === 1 ? '1 campaign' : `${i.n} campaigns`}</small></span>
-            </Check>
-          ))}
-        </div>
-      )}
+    <>
+      <h3 className="hcal-dd-label">{label}</h3>
+      <div className="hcal-country-ms">
+        <MultiSelectDropdown options={options} optionsKey="name" chipsKey="name" isSearchable disablePortal
+          selected={options.filter((o) => value.includes(o.code))} defaultLabel={allLabel}
+          config={{ isDropdownWithChip: true, numberOfChips: 3, clearLabel: 'Clear All' }}
+          onSelect={(picked: [unknown, { code: string }][]) => onChange((picked ?? []).map((x) => x[1].code))}
+          t={t} />
       </div>
-      {picked.length > 0 && (
-        <ul className="hcal-mp-chips" aria-label={`${label} picked`}>
-          {picked.map((i) => (
-            <li key={i.id}>
-              <span className="hcal-ellipsis">{i.name}</span>
-              <button type="button" aria-label={`Remove ${i.name}`} onClick={() => onChange(value.filter((x) => x !== i.id))}>
-                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -138,7 +94,7 @@ function MultiPick({ label, allLabel, items, value, onChange }: { label: string;
 /* ------------------------------------------------------------------ */
 
 /** country: show only that country's campaigns, inside another page (no header, globe or country filter). */
-export function ViewMode({ country, back, heading, allCountries, onCountry }: { country?: string; back?: ReactNode; heading?: ReactNode; allCountries?: boolean; onCountry?: (code: string) => void } = {}) {
+export function ViewMode({ country, back, heading, allCountries, onCountry }: { country?: string; back?: ReactNode; heading?: ReactNode; allCountries?: boolean; onCountry?: (codes: string[]) => void } = {}) {
   const emb = !!country || !!allCountries;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
@@ -162,12 +118,16 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
   const [cursor, setCursor] = useState(today);
   const [dz, setDz] = useState<DiseaseKey[]>([]);
   const tab: DiseaseKey | 'all' = dz.length === 1 ? dz[0] : 'all';
-  const setTab = (k: DiseaseKey | 'all') => setDz(k === 'all' ? [] : [k]);
+  const setTab = (k: DiseaseKey | 'all') => { setKd([]); setDz(k === 'all' ? [] : [k]); };
+  /* campaign types picked one by one, under their disease */
+  const [kd, setKd] = useState<string[]>([]);
+  const fits = (c: Campaign) => (!dz.length || dz.includes(c.disease)) && (!kd.length || kd.includes(kindOf(c)));
   const [q, setQ] = useState('');
   const [partners, setPartners] = useState<string[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
-  const [countries, setCountries] = useState<string[]>(country ? [country] : []);
-  useEffect(() => { setCountries(country ? [country] : []); }, [country]);
+  const codes = useMemo(() => (country ? country.split(',') : []), [country]);
+  const [countries, setCountries] = useState<string[]>(codes);
+  useEffect(() => { setCountries(codes); }, [codes]);
   const [selected, setSelected] = useState<string | null>(null);
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -187,8 +147,8 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
         if (!hay.includes(n)) return false;
       }
       return true;
-    }).filter((c) => !dz.length || dz.includes(c.disease));
-  }, [q, partners, sources, dz]);
+    }).filter(fits);
+  }, [q, partners, sources, dz, kd]);
   const base = useMemo(() => CAMPAIGNS.filter((c) => !countries.length || countries.includes(c.country)).filter((c) => {
     const n = q.trim().toLowerCase();
     if (partners.length && !partners.includes(c.partner)) return false;
@@ -200,9 +160,9 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
     }
     return true;
   }), [q, partners, sources, countries]);
-  const list = useMemo(() => (dz.length ? base.filter((c) => dz.includes(c.disease)) : base), [base, dz]);
-  const filtersOn = partners.length + sources.length + (country ? 0 : countries.length) + (q ? 1 : 0) + dz.length;
-  const clearAll = () => { setPartners([]); setSources([]); setCountries(country ? [country] : []); setQ(''); setDz([]); };
+  const list = useMemo(() => base.filter(fits), [base, dz, kd]);
+  const filtersOn = partners.length + sources.length + (country ? 0 : countries.length) + (q ? 1 : 0) + dz.length + kd.length;
+  const clearAll = () => { setPartners([]); setSources([]); setCountries(codes); setQ(''); setDz([]); setKd([]); };
 
   /* navigation */
   const cp = parts(cursor);
@@ -280,9 +240,11 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
   };
 
   // On a country page, the filter lists and counts cover that country only.
-  const mineAll = country ? CAMPAIGNS.filter((c) => c.country === country) : CAMPAIGNS;
-  const countryOpts = [{ code: '', name: `All countries (${CAMPAIGNS.length})` },
-    ...COUNTRIES.filter((ct) => CAMPAIGNS.some((c) => c.country === ct.code)).map((ct) => ({ code: ct.code, name: `${ct.name} (${CAMPAIGNS.filter((c) => c.country === ct.code).length})` }))];
+  const mineAll = country ? CAMPAIGNS.filter((c) => codes.includes(c.country)) : CAMPAIGNS;
+  const countryOpts = [{ code: '', name: 'All countries' },
+    ...COUNTRIES.filter((ct) => CAMPAIGNS.some((c) => c.country === ct.code)).map((ct) => ({ code: ct.code, name: ct.name }))];
+  // DIGIT MultiSelectDropdown searches and shows t(code): turn country codes and its own keys into words.
+  const msT = (x: string) => (x === 'NO_RESULTS_FOUND' ? 'No results found' : COUNTRIES.find((c) => c.code === x)?.name ?? x);
   const sel = selected ? CAMPAIGNS.find((c) => c.id === selected) ?? null : null;
   const tipC = tip ? CAMPAIGNS.find((c) => c.id === tip.id) ?? null : null;
   const hover: Tip = {
@@ -327,41 +289,69 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
 
           {emb ? (
             <>
-              {allCountries && (
+              {onCountry && (country || allCountries) && (
                 <section className="hcal-side-sec hcal-side-dd">
                   <h3 className="hcal-dd-label">Country</h3>
-                  <Dropdown option={countryOpts} optionKey="name" selected={countryOpts[0]} isSearchable
-                    select={(o: { code: string }) => { if (o.code) onCountry?.(o.code); }} ariaLabel="Country" t={(x: string) => x} />
+                  <div className="hcal-country-ms">
+                    <MultiSelectDropdown options={countryOpts.slice(1)} optionsKey="name" chipsKey="name" isSearchable disablePortal
+                      selected={countryOpts.filter((o) => codes.includes(o.code))} defaultLabel="All countries"
+                      config={{ isDropdownWithChip: true, numberOfChips: 3, clearLabel: 'Clear All' }}
+                      t={msT}
+                      onSelect={(picked: [unknown, { code: string }][]) => {
+                        const next = (picked ?? []).map((p) => p[1].code);
+                        if (next.join(',') !== codes.join(',')) { sessionStorage.setItem('hcc-keep-focus', '1'); onCountry?.(next); }
+                      }} />
+                  </div>
                 </section>
               )}
               <section className="hcal-side-sec hcal-side-dd">
                 <h3 className="hcal-dd-label" id="hcal-dz-l">Disease</h3>
                 <div className="hcal-chipset" role="group" aria-labelledby="hcal-dz-l">
-                  <button type="button" className={`hcal-chk${dz.length === 0 ? ' is-on' : ''}`} aria-pressed={dz.length === 0} onClick={() => setDz([])}>
-                    <span className="hcal-chk-box" aria-hidden>{dz.length === 0 && <Ico name="check" size={12} />}</span>
+                  <button type="button" className={`hcal-chk${!dz.length ? ' is-on' : ''}`} aria-pressed={!dz.length} onClick={() => setDz([])}>
+                    <span className="hcal-chk-box" aria-hidden>{!dz.length && <Ico name="check" size={12} />}</span>
                     All diseases
                   </button>
                   {DISEASES.filter((d) => mineAll.some((c) => c.disease === d.key)).map((d) => {
                     const on = dz.includes(d.key);
                     return (
                       <button key={d.key} type="button" className={`hcal-chk${on ? ' is-on' : ''}`} aria-pressed={on}
-                        onClick={() => setDz(on ? dz.filter((x) => x !== d.key) : [...dz, d.key])}>
+                        onClick={() => {
+                          const next = on ? dz.filter((x) => x !== d.key) : [...dz, d.key];
+                          setDz(next);
+                          // Campaign types follow the diseases: drop types that no longer belong.
+                          if (next.length) setKd(kd.filter((k) => mineAll.some((c) => next.includes(c.disease) && kindOf(c) === k)));
+                        }}>
                         <span className="hcal-chk-box" aria-hidden>{on && <Ico name="check" size={12} />}</span>
                         <i className="hcal-chk-sw" style={{ background: d.colour }} aria-hidden />
                         {d.short}
-                        <span className="hcal-chk-n">{base.filter((c) => c.disease === d.key).length}</span>
+                        <span className="hcal-chk-n"><span aria-hidden>- </span>{base.filter((c) => c.disease === d.key).length}</span>
                       </button>
                     );
                   })}
                 </div>
               </section>
               <section className="hcal-side-sec hcal-side-dd">
-                <MultiPick label="Organisation" allLabel="All organisations" value={partners} onChange={setPartners}
-                  items={PARTNERS.filter((p) => mineAll.some((c) => c.partner === p.id)).map((p) => ({ id: p.id, name: p.name, icon: <Logo id={p.id} size="sm" />, n: mineAll.filter((c) => c.partner === p.id).length }))} />
+                <h3 className="hcal-dd-label" id="hcal-kd-l">Campaign Type</h3>
+                <div className="hcal-country-ms hcal-type-ms">
+                  {(() => {
+                    const typeOpts = [...new Set(mineAll.filter((c) => !dz.length || dz.includes(c.disease)).map(kindOf))].sort().map((k) => ({ code: k, name: k }));
+                    return (
+                      <MultiSelectDropdown key={dz.join(',')} options={typeOpts} optionsKey="name" chipsKey="name" isSearchable disablePortal
+                        selected={typeOpts.filter((o) => kd.includes(o.code))} defaultLabel="All campaign types"
+                        config={{ isDropdownWithChip: true, numberOfChips: 3, clearLabel: 'Clear All' }}
+                        onSelect={(picked: [unknown, { code: string }][]) => setKd((picked ?? []).map((x) => x[1].code))}
+                        t={msT} />
+                    );
+                  })()}
+                </div>
               </section>
               <section className="hcal-side-sec hcal-side-dd">
-                <MultiPick label="Campaign Platform" allLabel="All platforms" value={sources} onChange={(v) => setSources(v as Source[])}
-                  items={SOURCES.filter((src) => mineAll.some((c) => c.source === src)).map((src) => ({ id: src, name: sourceLabel(src), icon: <i className={`hcal-dot hcal-dot--${SOURCE_CLASS[src]}`} aria-hidden />, n: mineAll.filter((c) => c.source === src).length }))} />
+                <MsFilter label="Organisation" allLabel="All organisations" value={partners} onChange={setPartners}
+                  options={PARTNERS.filter((p) => mineAll.some((c) => c.partner === p.id)).map((p) => ({ code: p.id, name: p.name }))} />
+              </section>
+              <section className="hcal-side-sec hcal-side-dd">
+                <MsFilter label="Campaign Platform" allLabel="All platforms" value={sources} onChange={(v) => setSources(v as Source[])}
+                  options={SOURCES.filter((src) => mineAll.some((c) => c.source === src)).map((src) => ({ code: src, name: sourceLabel(src) }))} />
               </section>
             </>
           ) : (
@@ -527,7 +517,7 @@ export function ViewMode({ country, back, heading, allCountries, onCountry }: { 
 /* ------------------------------------------------------------------ */
 
 // Map fills: lighter versions of the disease colours.
-export const MAP_COLOUR: Record<DiseaseKey, string> = { polio: '#5aa9e6', measles: '#e77bb6', malaria: '#3fb58e', ntd: '#9b82db', vita: '#eab04f' };
+export const MAP_COLOUR: Record<DiseaseKey, string> = { polio: '#5aa9e6', measles: '#e77bb6', malaria: '#3fb58e', ntd: '#9b82db', vita: '#eab04f', };
 
 function Hero({ list, mapList, today, picked, onPick }: {
   list: Campaign[]; mapList: Campaign[]; today: number; picked: string | null; onPick: (code: string | null) => void;

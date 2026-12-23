@@ -20,7 +20,7 @@ const lastDay = (c: Campaign) => Math.max(...c.rounds.map((r) => toDay(r.end)));
 const firstDay = (c: Campaign) => Math.min(...c.rounds.map((r) => toDay(r.start)));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const routeCountry = () => { if (/^#\/view\/all/.test(window.location.hash)) return 'ALL'; const m = window.location.hash.match(/^#\/view\/country\/([A-Z]{3})/); return m ? m[1] : null; };
+const routeCountry = () => { if (/^#\/view\/all/.test(window.location.hash)) return 'ALL'; const m = window.location.hash.match(/^#\/view\/country\/([A-Z]{3}(?:,[A-Z]{3})*)/); return m ? m[1] : null; };
 
 export function Planner() {
   const today = useMemo(() => todayDay(), []);
@@ -29,12 +29,19 @@ export function Planner() {
   const h1 = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const on = () => { setCountry(routeCountry()); window.scrollTo(0, 0); setTimeout(() => h1.current?.focus(), 0); };
+    const on = () => {
+      setCountry(routeCountry());
+      // Picking countries in the filter keeps the person in the filter.
+      if (sessionStorage.getItem('hcc-keep-focus')) { sessionStorage.removeItem('hcc-keep-focus'); return; }
+      window.scrollTo(0, 0); setTimeout(() => h1.current?.focus(), 0);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t); }, [toast]);
   const goCountry = (code: string | null) => { window.location.hash = code ? `#/view/country/${code}` : '#/view'; };
+  // Signed in: the country picker and the sign-in button are not needed here.
+  const signedIn = !!loadMy().profile.org.trim();
   // Back from a country: signed in, back to the page before; otherwise back to the globe.
   const goBack = () => {
     if (!loadMy().profile.org.trim()) { window.location.hash = '#/view'; return; }
@@ -46,8 +53,11 @@ export function Planner() {
 
   const withData = COUNTRIES.filter((ct) => CAMPAIGNS.some((c) => c.country === ct.code));
   const countryOptions = [{ code: '', name: 'All countries' }, ...withData.map((c) => ({ code: c.code, name: c.name }))];
-  const ct = country && !all ? countryOf(country) : null;
-  const mine = ct ? CAMPAIGNS.filter((c) => c.country === ct.code) : [];
+  // One or more countries: #/view/country/NGA or #/view/country/NGA,KEN
+  const codes = country && !all ? country.split(',').filter((c) => COUNTRIES.some((x) => x.code === c)) : [];
+  const ct = codes.length ? { code: codes.join(','), name: codes.map((c) => countryOf(c).name).join(', ') } : null;
+  const mine = CAMPAIGNS.filter((c) => codes.includes(c.country));
+  const pickCountries = (list: string[]) => { if (list.length) goCountry(list.join(',')); else goAll(); };
 
   return (
     <div className="hcal pl">
@@ -59,19 +69,13 @@ export function Planner() {
           <span className="hcal-brand-name">Health Campaign Calendar</span>
         </a>
         <div className="pl-top-right">
-          {(ct || all) && (
-            <div className="pl-top-country">
-              <Dropdown option={countryOptions} optionKey="name" selected={countryOptions.find((o) => o.code === (all ? '' : country ?? ''))}
-                select={(o: { code: string }) => (o.code ? goCountry(o.code) : goAll())} isSearchable ariaLabel="Change country" t={(x: string) => x} />
-            </div>
-          )}
-          <Button label="Add Campaign to Calendar" variation="primary" size="small" icon="Add" className="pl-login" onClick={() => { window.location.hash = '#/login'; }} />
+          <Button label="Add Campaign to Calendar" variation="primary" size="small" icon="Add" className="pl-login" onClick={() => { window.location.hash = signedIn ? '#/add' : '#/login'; }} />
         </div>
       </header>
 
       <main id="pl-main">
         {all ? (
-          <ViewMode allCountries onCountry={goCountry}
+          <ViewMode allCountries onCountry={signedIn ? undefined : pickCountries}
             heading={
               <>
               <Button label="Back" variation="link" icon="ArrowBack" size="small" className="pl-back-link" onClick={goBack} />
@@ -102,7 +106,7 @@ export function Planner() {
           </section>
         ) : (
           <>
-            <ViewMode country={ct.code}
+            <ViewMode country={ct.code} onCountry={signedIn ? undefined : pickCountries}
               heading={
                 <>
                 <Button label="Back" variation="link" icon="ArrowBack" size="small" className="pl-back-link" onClick={goBack} />
@@ -116,7 +120,7 @@ export function Planner() {
         )}
       </main>
 
-      <Assistant country={all ? null : country} />
+      <Assistant country={codes.length === 1 ? codes[0] : null} />
       {toast && <div className="hcal-toast" role="status">{toast}</div>}
     </div>
   );
@@ -276,23 +280,27 @@ function HeroGlobe({ today, onPick }: { today: number; onPick: (code: string) =>
   }, [countries, shown, today]);
   const liveList = CAMPAIGNS.filter((c) => runsOn(c, today) && (!only || c.disease === only));
   const filtered = !!only || liveOnly;
-  const count = filtered
+  // "On the calendar": these are campaigns organisations put on the shared calendar, not campaigns DIGIT runs.
+  const count = 'On the calendar: ' + (filtered
     ? `${plural(shown.length, `${only ? diseaseOf(only).short + ' ' : ''}campaign`)}${liveOnly ? ' running today' : ''} in ${plural(countries.length, 'country', 'countries')}`
-    : `${plural(liveList.length, 'campaign')} running today in ${plural(new Set(liveList.map((c) => c.country)).size, 'country', 'countries')}`;
+    : `${plural(liveList.length, 'campaign')} running today in ${plural(new Set(liveList.map((c) => c.country)).size, 'country', 'countries')}`);
   return (
     <div className="pl-globe">
       <p className="pl-globe-count" aria-live="polite"><i aria-hidden />{count}</p>
       <Globe countries={countries} info={info} picked={null} hover={hover} onHover={setHover} onPick={onPick} turnOnHover={false}
         tip={(code) => {
           const list = shown.filter((c) => c.country === code);
-          const group = (live: boolean) => DISEASES.map((d) => ({ d, n: list.filter((c) => c.disease === d.key && runsOn(c, today) === live).length })).filter((x) => x.n);
+          // Three plain groups: running today, not started yet, already over.
+          const when = (c: Campaign) => (runsOn(c, today) ? 'now' : firstDay(c) > today ? 'soon' : 'done');
+          const group = (w: string) => DISEASES.map((d) => ({ d, n: list.filter((c) => c.disease === d.key && when(c) === w).length })).filter((x) => x.n);
           const row = ({ d, n }: { d: (typeof DISEASES)[number]; n: number }) => <li key={d.key}><i style={{ background: MAP_COLOUR[d.key] }} />{d.short}{n > 1 && <b> ×{n}</b>}</li>;
-          const running = group(true), later = group(false);
+          const running = group('now'), soon = group('soon'), done = group('done');
           return (
             <div className="pl-tipcard">
               <strong>{countryOf(code).name} <span>· {plural(list.length, 'campaign')}</span></strong>
               {running.length > 0 && <><span className="pl-tip-grp is-live"><b />Running today</span><ul className="pl-tip-dz">{running.map(row)}</ul></>}
-              {later.length > 0 && <><span className="pl-tip-grp">{running.length ? 'Later' : 'Coming up or done'}</span><ul className="pl-tip-dz">{later.map(row)}</ul></>}
+              {soon.length > 0 && <><span className="pl-tip-grp">Coming up</span><ul className="pl-tip-dz">{soon.map(row)}</ul></>}
+              {done.length > 0 && <><span className="pl-tip-grp">Finished</span><ul className="pl-tip-dz">{done.map(row)}</ul></>}
             </div>
           );
         }} />

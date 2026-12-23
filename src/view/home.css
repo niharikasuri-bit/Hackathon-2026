@@ -280,3 +280,16 @@
 html body .cs .pl.hw-find-dd .digit-dropdown-employee-select-wrap .digit-dropdown-select input.digit-dropdown-employee-select-wrap--elipses, html body .cs .pl.hw-find-dd .digit-dropdown-employee-select-wrap .digit-dropdown-select input.digit-dropdown-employee-select-wrap--elipses:focus { box-shadow: none !important; }
 /* Suggestion list: exactly the width of the field, right under it */
 .cs .hw-find-dd .digit-dropdown-employee-select-wrap .digit-dropdown-options-card { left: 0 !important; right: 0 !important; width: auto !important; margin: 4px 0 0 !important; top: 100% !important; }
+@media (max-width: 720px) { #cs-updates .hw-go { margin-left: 0; } }
+/* Unread dot lines up with the update's title, not the middle of the block */
+#cs-updates .hw-list li { align-items: flex-start; }
+#cs-updates .hw-list li.is-unread::before { top: 23px; margin-top: 0; left: -14px; }
+#cs-updates .hw-go { align-self: center; }
+#cs-updates .hw-list li.is-unread::before { top: 20px; }
+/* Updates list: the dot sits in the icon's column, the text starts where the heading starts */
+#cs-updates .hw-list li { padding-left: 54px; }
+#cs-updates .hw-list li.is-unread::before { left: 17px; }
+.cs .hw-card-head { align-items: center; }
+/* Every update has a dot: purple when new, grey once read */
+#cs-updates .hw-list li::before { content: ''; position: absolute; left: 17px; top: 20px; width: 6px; height: 6px; border-radius: 50%; background: #b1b4b6; }
+#cs-updates .hw-list li.is-unread::before { background: #5b3fa8; }

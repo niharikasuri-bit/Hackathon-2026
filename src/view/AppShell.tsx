@@ -121,7 +121,6 @@ function updatesFor(): Update[] {
   return out;
 }
 
-const UPDATE_ICON: Record<Update['kind'], string> = { starts: 'Schedule', changed: 'Edit', new: 'Add', done: 'CheckCircle' };
 const UPDATE_LABEL: Record<Update['kind'], string> = { starts: 'Starting soon', changed: 'Dates changed', new: 'New campaign', done: 'Finished' };
 
 /* ---------------- your country: upcoming campaigns and clashes ---------------- */
@@ -400,7 +399,6 @@ export function CalHome() {
             <ul className="hw-list">
               {updates.map((u) => (
                 <li key={u.id} className={u.unread ? 'is-unread' : undefined}>
-                  <span className="hw-uic" aria-hidden="true"><Icon name={UPDATE_ICON[u.kind]} size={18} /></span>
                   <div className="hw-text">
                     <strong>{UPDATE_LABEL[u.kind]} <em>{u.when}</em>{u.unread && <span className="ux-visually-hidden">, new</span>}</strong>
                     <span>{u.text}</span>

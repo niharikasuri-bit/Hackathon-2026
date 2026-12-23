@@ -68,6 +68,8 @@ export type MyCampaign = {
 
 /** Campaign types for "Add campaign", and the calendar colour group each one belongs to. */
 export const CAMPAIGN_TYPES: { key: string; label: string; disease: DiseaseKey }[] = [
+  { key: 'mda', label: 'Mass drug administration', disease: 'ntd' },
+  { key: 'immunisation', label: 'Immunisation campaign', disease: 'measles' },
   { key: 'smc', label: 'SMC (seasonal malaria chemoprevention)', disease: 'malaria' },
   { key: 'bednet', label: 'Bed net distribution', disease: 'malaria' },
   { key: 'irs', label: 'IRS (indoor residual spraying)', disease: 'malaria' },
@@ -77,6 +79,7 @@ export const CAMPAIGN_TYPES: { key: string; label: string; disease: DiseaseKey }
   { key: 'measles-rubella', label: 'Measles-rubella', disease: 'measles' },
   { key: 'polio', label: 'Polio', disease: 'polio' },
   { key: 'vita', label: 'Vitamin A supplementation', disease: 'vita' },
+  { key: 'co-delivery', label: 'Co-delivery (more than one campaign together)', disease: 'malaria' },
 ];
 export const typeOf = (k: string) => CAMPAIGN_TYPES.find((t) => t.key === k);
 
